@@ -306,6 +306,7 @@
 
     var allMasterCabdinList = [];
     var allMasterKabKotaList = [];
+    var selectedAdminTxMap = {};
 
     /** Helper Smart Cascading: Menyesuaikan dropdown Kabupaten/Kota berdasarkan Cabang Dinas yang dipilih */
     function updateSmartKabKotaFilter(cabdinValue, kabKotaSelectId, currentKabKotaVal) {
@@ -387,6 +388,7 @@
     }
 
     function switchAdminTab(tabName) {
+        if (tabName !== 'transactions' && typeof clearSelectedAdminTx === 'function') clearSelectedAdminTx();
         var tabs = ['overview', 'transactions', 'schools', 'accounts'];
         for (var i = 0; i < tabs.length; i++) {
             var active = tabs[i] === tabName;
@@ -493,6 +495,7 @@
     function invalidateAdminTxCache() {
         adminTxAllData = null;
         adminTxCacheTime = null;
+        if (typeof clearSelectedAdminTx === 'function') clearSelectedAdminTx();
     }
 
     function showAdminTxFilterToast(message) {
@@ -769,7 +772,7 @@
         body.innerHTML = '';
         if (!res.items || !res.items.length) {
             body.innerHTML =
-                '<tr><td colspan="7" class="p-8 text-center text-slate-400">' +
+                '<tr><td colspan="8" class="p-8 text-center text-slate-400">' +
                 '<div class="text-base font-medium text-slate-600 mb-1">🔍 Tidak ada transaksi yang sesuai filter</div>' +
                 '<div class="text-xs text-slate-400 mb-3">Coba ubah kata kunci atau bersihkan pilihan filter Anda</div>' +
                 '<button type="button" onclick="resetAdminTxFilters()" class="px-3 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-xs font-semibold shadow-xs cursor-pointer">✕ Bersihkan Filter</button>' +
@@ -806,7 +809,13 @@
                         : '<div class="text-slate-400 mb-0.5">-</div>') + ntpnBadge
                     : escapeHtml(item.noBilling || '-') + '<div class="mt-0.5">' + ntpnBadge + '</div>';
 
+                var selKey = String(item.rowIdx) + '_' + String(item.no);
+                var isChecked = !!selectedAdminTxMap[selKey];
+                if (isChecked) tr.className = 'bg-rose-50/50 hover:bg-rose-50 transition-colors';
                 tr.innerHTML =
+                    '<td class="p-3 text-center">' +
+                    '<input type="checkbox" class="admin-tx-cb rounded border-slate-300 text-rose-600 focus:ring-rose-500 cursor-pointer" data-key="' + escapeHtml(selKey) + '" data-rowidx="' + escapeHtml(item.rowIdx) + '" data-no="' + escapeHtml(item.no) + '" data-npsn="' + escapeHtml(item.npsn) + '" data-sekolah="' + escapeHtml(item.namaSekolah || '') + '"' + (isChecked ? ' checked' : '') + ' onchange="onAdminTxCheckboxChange(this)">' +
+                    '</td>' +
                     '<td class="p-3"><strong>' + escapeHtml(item.namaSekolah) + '</strong>' + entBadge + '<div class="text-slate-500 text-[11px]">' + escapeHtml(item.npsn) + ' • ' + escapeHtml(item.cabangDinas) + '</div></td>' +
                     '<td class="p-3">' + escapeHtml(item.bppTanggal || '-') + '<div class="text-slate-500 text-[11px]">' + escapeHtml(item.sumberDana || '-') + '</div></td>' +
                     '<td class="p-3 max-w-xs"><strong class="line-clamp-2">' + escapeHtml(item.uraianKegiatan) + '</strong><div class="text-slate-500 text-[11px]">' + escapeHtml(item.namaPerusahaan) + '</div></td>' +
@@ -814,9 +823,8 @@
                     '<td class="p-3 text-right whitespace-nowrap"><div class="text-slate-600">Rp ' + formatRibuan(item.nilaiBelanja) + '</div><div class="font-bold text-emerald-800 text-sm">Rp ' + formatRibuan(item.nilaiPajakSetor) + '</div></td>' +
                     '<td class="p-3 font-mono text-xs">' + billingColHtml + '</td>' +
                     '<td class="p-3 text-center whitespace-nowrap space-x-1">' +
-                    (item.linkBukti ? '<a href="' + escapeHtml(item.linkBukti) + '" target="_blank" rel="noopener noreferrer" class="px-2 py-1 bg-emerald-100 text-emerald-800 rounded-lg font-medium inline-block hover:bg-emerald-200" title="Buka Link Dokumen">🔗 Bukti</a>' : '') +
+                    (item.linkBukti ? '<a href="' + escapeHtml(item.linkBukti) + '" target="_blank" rel="noopener noreferrer" class="px-2 py-1 bg-emerald-100 text-emerald-800 rounded-lg font-medium inline-block hover:bg-emerald-200" title="Buka Link Dokumen">🔗 Dokumen</a>' : '') +
                     '<button type="button" onclick="startAdminEdit(' + i + ')" class="px-2 py-1 bg-amber-100 text-amber-900 rounded-lg hover:bg-amber-200 font-medium cursor-pointer">Edit</button>' +
-                    '<button type="button" onclick="printAdminTransaction(' + i + ')" class="px-2 py-1 bg-slate-100 hover:bg-slate-200 rounded-lg font-medium cursor-pointer">Bukti</button>' +
                     '<button type="button" onclick="deleteAdminTransaction(' + i + ')" class="px-2 py-1 bg-rose-100 text-rose-800 rounded-lg hover:bg-rose-200 font-medium cursor-pointer">Hapus</button>' +
                     '</td>';
                 body.appendChild(tr);
@@ -829,6 +837,8 @@
         $('adminTxPageInfo').textContent = 'Halaman ' + res.currentPage + ' dari ' + res.totalPages + ' (' + res.totalItems + ' data)';
         $('adminTxPrev').disabled = res.currentPage <= 1;
         $('adminTxNext').disabled = res.currentPage >= res.totalPages;
+        syncAdminTxSelectAllState();
+        updateAdminTxBulkBar();
     }
 
     function changeAdminTxPage(delta) {
@@ -858,11 +868,130 @@
         });
     }
 
-    function printAdminTransaction(index) {
-        var item = adminTransactionItems[index];
-        if (!item) return;
-        lastSavedReceipt = item;
-        if (typeof printCurrentReceipt === 'function') printCurrentReceipt();
+    function syncAdminTxSelectAllState() {
+        var selectAll = $('adminTxSelectAll');
+        if (!selectAll) return;
+        var cbs = document.querySelectorAll('.admin-tx-cb');
+        if (!cbs.length) {
+            selectAll.checked = false;
+            selectAll.indeterminate = false;
+            return;
+        }
+        var checkedCnt = 0;
+        for (var i = 0; i < cbs.length; i++) {
+            if (cbs[i].checked) checkedCnt++;
+        }
+        selectAll.checked = checkedCnt === cbs.length;
+        selectAll.indeterminate = checkedCnt > 0 && checkedCnt < cbs.length;
+    }
+
+    function toggleSelectAllAdminTx(checked) {
+        var cbs = document.querySelectorAll('.admin-tx-cb');
+        for (var i = 0; i < cbs.length; i++) {
+            var cb = cbs[i];
+            cb.checked = !!checked;
+            onAdminTxCheckboxChange(cb, true);
+        }
+        syncAdminTxSelectAllState();
+        updateAdminTxBulkBar();
+    }
+
+    function onAdminTxCheckboxChange(cb, silent) {
+        if (!cb) return;
+        var key = cb.getAttribute('data-key');
+        if (!key) return;
+        var tr = cb.closest('tr');
+        if (cb.checked) {
+            selectedAdminTxMap[key] = {
+                rowIdx: Number(cb.getAttribute('data-rowidx')),
+                no: String(cb.getAttribute('data-no') || ''),
+                npsn: String(cb.getAttribute('data-npsn') || ''),
+                sekolah: String(cb.getAttribute('data-sekolah') || '')
+            };
+            if (tr) tr.className = 'bg-rose-50/50 hover:bg-rose-50 transition-colors';
+        } else {
+            delete selectedAdminTxMap[key];
+            if (tr) tr.className = 'hover:bg-slate-50 transition-colors';
+        }
+        if (!silent) {
+            syncAdminTxSelectAllState();
+            updateAdminTxBulkBar();
+        }
+    }
+
+    function updateAdminTxBulkBar() {
+        var bar = $('adminTxBulkBar');
+        var cntEl = $('adminTxBulkCount');
+        if (!bar || !cntEl) return;
+        var count = Object.keys(selectedAdminTxMap).length;
+        if (count > 0) {
+            cntEl.textContent = count + ' transaksi dipilih';
+            bar.classList.remove('hidden');
+        } else {
+            bar.classList.add('hidden');
+        }
+    }
+
+    function clearSelectedAdminTx() {
+        selectedAdminTxMap = {};
+        var cbs = document.querySelectorAll('.admin-tx-cb');
+        for (var i = 0; i < cbs.length; i++) {
+            cbs[i].checked = false;
+            var tr = cbs[i].closest('tr');
+            if (tr) tr.className = 'hover:bg-slate-50 transition-colors';
+        }
+        syncAdminTxSelectAllState();
+        updateAdminTxBulkBar();
+    }
+
+    function executeBulkDeleteAdminTx() {
+        var keys = Object.keys(selectedAdminTxMap);
+        if (!keys.length) return;
+        if (keys.length > 100) {
+            showToast('Maksimal 100 transaksi dalam sekali penghapusan massal.', 'warning');
+            return;
+        }
+        var targets = [];
+        var previewNos = [];
+        for (var i = 0; i < keys.length; i++) {
+            var t = selectedAdminTxMap[keys[i]];
+            targets.push({ rowIdx: t.rowIdx, no: t.no, npsn: t.npsn });
+            if (previewNos.length < 8) previewNos.push('#' + t.no);
+        }
+        var noSummary = previewNos.join(', ') + (keys.length > 8 ? ' (+' + (keys.length - 8) + ' lainnya)' : '');
+        openCustomConfirm(
+            'Hapus Massal ' + keys.length + ' Transaksi?',
+            'Anda akan menghapus permanen ' + keys.length + ' transaksi tidak sesuai (' + noSummary + ').\n\n' +
+            'Seluruh penghapusan akan dicatat pada Log Admin dan tidak dapat dibatalkan. Lanjutkan?',
+            function () {
+                var btn = $('btnExecAdminTxBulkDelete');
+                if (btn) {
+                    btn.disabled = true;
+                    btn.innerHTML = '<span class="spinner"></span><span> Menghapus ' + keys.length + ' data...</span>';
+                }
+                callGasServer_('deleteAdminTransactionsBatch', [String(sessionData.sessionToken), targets], function (res) {
+                    if (btn) {
+                        btn.disabled = false;
+                        btn.innerHTML = '<span>🗑️ Hapus Massal Terpilih</span>';
+                    }
+                    if (!res || res.status !== 'success') {
+                        showToast(res && res.message ? res.message : 'Gagal menghapus massal transaksi.', 'error');
+                        return;
+                    }
+                    clearSelectedAdminTx();
+                    invalidateAdminTxCache();
+                    showToast(res.message || ('Berhasil menghapus ' + (res.deletedCount || 0) + ' transaksi.'), 'success', 4000);
+                    loadAdminTransactions(false);
+                }, function (err) {
+                    if (btn) {
+                        btn.disabled = false;
+                        btn.innerHTML = '<span>🗑️ Hapus Massal Terpilih</span>';
+                    }
+                    showToast('Gagal menghapus massal: ' + (err && err.message ? err.message : String(err)), 'error');
+                });
+            },
+            true
+        );
     }
 
     function startAdminEdit(index) {

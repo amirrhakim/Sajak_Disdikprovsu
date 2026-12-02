@@ -413,6 +413,35 @@ function getSafeSheetValues_(sheet, startRow, startCol, maxCols, minHeaderRow) {
 }
 
 /**
+ * Pembaca cepat tabel transaksi besar menggunakan getValues() (~2-3x lebih cepat daripada getDisplayValues())
+ * dengan normalisasi aman untuk objek Date di V8 RAM.
+ */
+function getFastTaxRows_(sheet) {
+  if (!sheet) return [];
+  var lastRow = sheet.getLastRow();
+  var lastCol = sheet.getLastColumn();
+  if (lastRow < 2 || lastCol < 1) return [];
+  var numRows = lastRow - 1;
+  var numCols = Math.min(lastCol, REKAP_COLS);
+  var rawValues = sheet.getRange(2, 1, numRows, numCols).getValues();
+  for (var r = 0; r < rawValues.length; r++) {
+    var row = rawValues[r];
+    for (var c = 0; c < row.length; c++) {
+      var v = row[c];
+      if (v === null || v === undefined) {
+        row[c] = '';
+      } else if (Object.prototype.toString.call(v) === '[object Date]') {
+        row[c] = isNaN(v.getTime()) ? '' : Utilities.formatDate(v, 'Asia/Jakarta', 'yyyy-MM-dd');
+      }
+    }
+    if (row.length < REKAP_COLS) {
+      for (var p = row.length; p < REKAP_COLS; p++) row.push('');
+    }
+  }
+  return rawValues;
+}
+
+/**
  * Parser fallback baris sekolah bila header tidak standar.
  * Urutan prioritas: NPSN (8 digit) -> Nama Sekolah (SMAN/SMKN/SLB) -> Cabdin -> Kab/Kota.
  * Pengecekan Nama Sekolah dilakukan SEBELUM Kab/Kota agar nama seperti "SMAN 1 MEDAN" tidak salah masuk ke Kab/Kota.
@@ -461,6 +490,9 @@ function parseSchoolRow_(row) {
  * - Fallback otomatis ke parseSchoolRow_() apabila ada baris yang tidak sesuai peta kolom
  */
 function getNormalizedNpsnSchools_(npsnSheet) {
+  var cachedNpsn = getChunkedCache_(NPSN_CACHE_KEY);
+  if (cachedNpsn && cachedNpsn.length > 0) return cachedNpsn;
+
   var sheet = npsnSheet || getSheet_('DATA NPSN');
   if (!sheet) return [];
 
@@ -609,6 +641,9 @@ function getNormalizedNpsnSchools_(npsnSheet) {
     });
   }
 
+  if (results.length > 0) {
+    putChunkedCache_(NPSN_CACHE_KEY, results, 21600);
+  }
   return results;
 }
 
@@ -883,20 +918,24 @@ function loginOperator(username, password) {
     if (!sheet) {
       return { status: 'error', message: 'Tab Akun Operator belum ada. Jalankan setupDatabase() di setup.gs terlebih dahulu.' };
     }
-    if (text_(sheet.getRange(1, COL_AKUN.ROLE + 1).getDisplayValue()).toUpperCase() !== 'ROLE' ||
-        text_(sheet.getRange(1, COL_AKUN.LAST_LOGIN + 1).getDisplayValue()).toUpperCase() !== 'LOGIN TERAKHIR') {
-      return { status: 'error', message: 'Struktur akun belum dimigrasikan. Jalankan setupDatabase() terlebih dahulu.' };
-    }
-    var rekapSheet = getSheetCaseInsensitive_(ss, 'GOOGLE FORM REKAP PAJAK');
-    var unitSheet = getSheetCaseInsensitive_(ss, 'FORM PEMBUATAN SUB UNIT');
-    if (rekapSheet && rekapSheet.getLastColumn() === 24) {
-      rekapSheet.insertColumnsAfter(24, 1);
-      var c25 = rekapSheet.getRange(1, 25);
-      c25.setValue('LINK BUKTI DOKUMEN').setBackground('#047857').setFontColor('#FFFFFF').setFontWeight('bold');
-      SpreadsheetApp.flush();
-    }
-    if (!rekapSheet || rekapSheet.getLastColumn() < REKAP_COLS || !unitSheet || unitSheet.getLastColumn() < UNIT_COLS) {
-      return { status: 'error', message: 'Struktur database belum dimigrasikan ke versi terbaru. Jalankan setupDatabase() terlebih dahulu.' };
+    var scriptCache = CacheService.getScriptCache();
+    if (!scriptCache.get(SCHEMA_OK_CACHE_KEY)) {
+      if (text_(sheet.getRange(1, COL_AKUN.ROLE + 1).getDisplayValue()).toUpperCase() !== 'ROLE' ||
+          text_(sheet.getRange(1, COL_AKUN.LAST_LOGIN + 1).getDisplayValue()).toUpperCase() !== 'LOGIN TERAKHIR') {
+        return { status: 'error', message: 'Struktur akun belum dimigrasikan. Jalankan setupDatabase() terlebih dahulu.' };
+      }
+      var rekapSheet = getSheetCaseInsensitive_(ss, 'GOOGLE FORM REKAP PAJAK');
+      var unitSheet = getSheetCaseInsensitive_(ss, 'FORM PEMBUATAN SUB UNIT');
+      if (rekapSheet && rekapSheet.getLastColumn() === 24) {
+        rekapSheet.insertColumnsAfter(24, 1);
+        var c25 = rekapSheet.getRange(1, 25);
+        c25.setValue('LINK BUKTI DOKUMEN').setBackground('#047857').setFontColor('#FFFFFF').setFontWeight('bold');
+        SpreadsheetApp.flush();
+      }
+      if (!rekapSheet || rekapSheet.getLastColumn() < REKAP_COLS || !unitSheet || unitSheet.getLastColumn() < UNIT_COLS) {
+        return { status: 'error', message: 'Struktur database belum dimigrasikan ke versi terbaru. Jalankan setupDatabase() terlebih dahulu.' };
+      }
+      try { scriptCache.put(SCHEMA_OK_CACHE_KEY, '1', 21600); } catch (e) {}
     }
 
     var lastRow = sheet.getLastRow();
@@ -919,7 +958,6 @@ function loginOperator(username, password) {
         }
         var loginStamp = Utilities.formatDate(new Date(), 'Asia/Jakarta', 'dd/MM/yyyy HH:mm:ss');
         sheet.getRange(i + 1, COL_AKUN.LAST_LOGIN + 1).setValue("'" + loginStamp);
-        SpreadsheetApp.flush();
 
         var sessionToken = createSessionToken_({
           username: u,
@@ -1274,6 +1312,58 @@ function simpanProfilUnitDinas(formData, sessionToken) {
 /* ===================== CHUNKED MULTI-KEY CACHE (80 KB) ===================== */
 
 var MASTER_CACHE_KEY = 'SAJAK_MASTER_CHUNKED_V5';
+var NPSN_CACHE_KEY = 'SAJAK_NPSN_SCHOOLS_V1';
+var ADMIN_TAX_CACHE_KEY = 'SAJAK_ADMIN_TAX_V1';
+var SCHEMA_OK_CACHE_KEY = 'SAJAK_SCHEMA_OK_V5';
+var TAX_VER_CACHE_KEY = 'SAJAK_TAX_VER_V1';
+
+function getTaxCacheVersion_() {
+  try {
+    return CacheService.getScriptCache().get(TAX_VER_CACHE_KEY) || '1';
+  } catch (e) {
+    return '1';
+  }
+}
+
+function removeChunkedCache_(baseKey) {
+  try {
+    var cache = CacheService.getScriptCache();
+    var metaStr = cache.get(baseKey + '_META');
+    var keys = [baseKey + '_META', baseKey];
+    if (metaStr) {
+      var meta = JSON.parse(metaStr);
+      if (meta && meta.count) {
+        for (var i = 0; i < meta.count; i++) keys.push(baseKey + '_' + i);
+      }
+    }
+    cache.removeAll(keys);
+  } catch (err) {}
+}
+
+/**
+ * Menginvalidasi cache transaksi Admin dan cache riwayat per-NPSN secara presisi.
+ * Jika bumpGlobalVersion === true (misal saat Arsip Tahun), seluruh cache per-NPSN otomatis hangus dalam O(1).
+ */
+function invalidateTaxCaches_(npsnList, bumpGlobalVersion) {
+  try {
+    removeChunkedCache_(ADMIN_TAX_CACHE_KEY);
+    var cache = CacheService.getScriptCache();
+    if (bumpGlobalVersion) {
+      cache.put(TAX_VER_CACHE_KEY, String(Date.now()), 21600);
+      return;
+    }
+    if (npsnList && npsnList.length) {
+      var ver = getTaxCacheVersion_();
+      var seen = {};
+      for (var i = 0; i < npsnList.length; i++) {
+        var code = text_(npsnList[i]);
+        if (!code || seen[code]) continue;
+        seen[code] = true;
+        removeChunkedCache_('SAJAK_HIST_' + ver + '_' + code);
+      }
+    }
+  } catch (err) {}
+}
 
 function putChunkedCache_(baseKey, data, expirationInSeconds) {
   try {
@@ -1879,22 +1969,28 @@ function simpanDataRekap(formData, sessionToken) {
     SpreadsheetApp.flush();
     try { lock.releaseLock(); } catch (e) {}
 
-    // Bersihkan cache master agar rekanan baru langsung muncul di auto-fill
-    if (!isEdit) clearMasterDataCache_();
+    // Invalidasi cache transaksi Admin & riwayat NPSN terkait secara instan
+    invalidateTaxCaches_([npsn], false);
+
+    // Hanya bersihkan cache master jika rekanan benar-benar baru (cegah rebuild cache 5 sheet di tiap simpan)
+    if (!isEdit && namaRekanan) {
+      try {
+        var cachedMaster = getChunkedCache_(MASTER_CACHE_KEY);
+        var rekKey = namaRekanan.toLowerCase();
+        if (cachedMaster && cachedMaster.rekananMap && !cachedMaster.rekananMap[rekKey]) {
+          clearMasterDataCache_();
+        }
+      } catch (e) {}
+    }
 
     var savedRecord = buildTransaction_(row, targetRowIdx);
-
-    var updatedHistory = null;
-    try {
-      updatedHistory = getRiwayatPajakData_(npsn, 1, 10, '', '');
-    } catch (e) {}
 
     return {
       status: 'success',
       isEdit: isEdit,
       rekapNo: noVal,
       savedRecord: savedRecord,
-      updatedHistory: updatedHistory,
+      updatedHistory: null,
       message: isEdit ? 'Data pajak berhasil diperbarui.' : 'Data pajak berhasil disimpan ke database SAJAK.'
     };
   } catch (err) {
@@ -1981,24 +2077,36 @@ function getRiwayatPajakByNpsn(npsn, page, pageSize, searchQuery, filterJenisPaj
 }
 
 function getRiwayatPajakData_(npsn, page, pageSize, searchQuery, filterJenisPajak) {
-  var sheet = getSheet_('GOOGLE FORM REKAP PAJAK');
   var emptyRes = {
     items: [], totalItems: 0, totalPages: 1, currentPage: 1,
     summary: { totalTransaksi: 0, totalBelanja: 0, totalPajakSetor: 0, lunasNtpn: 0, belumNtpn: 0 }
   };
-  if (!sheet || sheet.getLastRow() < 2) return emptyRes;
-
-  var data = getSafeSheetValues_(sheet, 2, 1, REKAP_COLS, 1);
   var target = text_(npsn);
+  if (!target) return emptyRes;
+
+  var ver = getTaxCacheVersion_();
+  var histCacheKey = 'SAJAK_HIST_' + ver + '_' + target;
+  var schoolItems = getChunkedCache_(histCacheKey);
+
+  if (!schoolItems) {
+    var data = getAdminTaxRows_();
+    if (!data || !data.length) return emptyRes;
+    schoolItems = [];
+    for (var i = data.length - 1; i >= 0; i--) {
+      var r = data[i];
+      if (text_(r[COL_REKAP.NPSN]).replace(/^'+/, '') !== target) continue;
+      schoolItems.push(buildTransaction_(r, i + 2));
+    }
+    putChunkedCache_(histCacheKey, schoolItems, 300);
+  }
+
   var q = text_(searchQuery).toLowerCase();
   var fPajak = text_(filterJenisPajak);
   var rows = [];
   var sum = { totalTransaksi: 0, totalBelanja: 0, totalPajakSetor: 0, lunasNtpn: 0, belumNtpn: 0 };
 
-  for (var i = data.length - 1; i >= 0; i--) {
-    var r = data[i];
-    if (text_(r[COL_REKAP.NPSN]) !== target) continue;
-    var item = buildTransaction_(r, i + 2);
+  for (var j = 0; j < schoolItems.length; j++) {
+    var item = schoolItems[j];
     sum.totalTransaksi++;
     sum.totalBelanja += item.nilaiBelanja;
     sum.totalPajakSetor += item.nilaiPajakSetor;
@@ -2041,19 +2149,22 @@ function getAdminSourceData_() {
   var accSheet = getSheet_('AKUN OPERATOR');
   var npsnSheet = getSheet_('DATA NPSN');
   var profSheet = getSheet_('FORM PEMBUATAN SUB UNIT');
-  var taxSheet = getSheet_('GOOGLE FORM REKAP PAJAK');
 
   var accounts = accSheet ? getSafeSheetValues_(accSheet, 2, 1, 7, 1) : [];
   var npsnSchools = getNormalizedNpsnSchools_(npsnSheet);
   var profiles = profSheet ? getSafeSheetValues_(profSheet, 2, 1, UNIT_COLS, 1) : [];
-  var taxes = taxSheet ? getSafeSheetValues_(taxSheet, 2, 1, REKAP_COLS, 1) : [];
+  var taxes = getAdminTaxRows_();
 
   return { accounts: accounts, npsnSchools: npsnSchools, profiles: profiles, taxes: taxes };
 }
 
 function getAdminTaxRows_() {
+  var cached = getChunkedCache_(ADMIN_TAX_CACHE_KEY);
+  if (cached && cached.length >= 0) return cached;
   var taxSheet = getSheet_('GOOGLE FORM REKAP PAJAK');
-  return taxSheet ? getSafeSheetValues_(taxSheet, 2, 1, REKAP_COLS, 1) : [];
+  var rows = taxSheet ? getFastTaxRows_(taxSheet) : [];
+  putChunkedCache_(ADMIN_TAX_CACHE_KEY, rows, 180);
+  return rows;
 }
 
 function isAdminProfileComplete_(profile) {
@@ -2685,8 +2796,134 @@ function deleteAdminTransaction(sessionToken, rowIdx, expectedNo, expectedNpsn) 
     }
     sheet.deleteRow(row);
     SpreadsheetApp.flush();
+    invalidateTaxCaches_([text_(reference[1])], false);
     logAdminAction_(admin.username, 'HAPUS_TRANSAKSI', 'Baris ' + row + ', NO ' + reference[0] + ', NPSN ' + reference[1]);
     return { status: 'success' };
+  } catch (err) {
+    return { status: 'error', message: err.message || String(err) };
+  } finally {
+    try { lock.releaseLock(); } catch (e) {}
+  }
+}
+
+/**
+ * Hak Hapus Terbatas untuk Operator Sekolah / Unit Dinas:
+ * Hanya mengizinkan hapus transaksi milik sendiri yang BELUM ber-NTPN (atau jalur SIPLah/E-Katalog),
+ * dengan verifikasi kunci ganda (rowIdx + NO + NPSN) dan pencatatan wajib ke Log Admin.
+ */
+function deleteOperatorTransaction(sessionToken, rowIdx, expectedNo) {
+  var lock = LockService.getScriptLock();
+  try {
+    var account = getSessionAccount_(sessionToken);
+    if (!account) throw new Error('Sesi tidak valid atau telah berakhir. Silakan login kembali.');
+    lock.waitLock(10000);
+
+    var row = Number(rowIdx);
+    var sheet = getSheet_('GOOGLE FORM REKAP PAJAK');
+    if (!sheet || row < 2 || row > sheet.getLastRow()) {
+      throw new Error('Transaksi tidak ditemukan atau sudah berubah. Silakan muat ulang riwayat.');
+    }
+
+    var fullRow = sheet.getRange(row, 1, 1, REKAP_COLS).getDisplayValues()[0];
+    var actualNo = text_(fullRow[COL_REKAP.NO]);
+    var actualNpsn = text_(fullRow[COL_REKAP.NPSN]).replace(/^'+/, '');
+    if (actualNo !== text_(expectedNo) || actualNpsn !== account.npsn) {
+      throw new Error('Verifikasi gagal: Transaksi bukan milik unit Anda atau posisi data telah berubah. Muat ulang halaman.');
+    }
+
+    var parsed = buildTransaction_(fullRow, row);
+    if (parsed.ntpn && !parsed.isSiplah) {
+      throw new Error('Transaksi yang sudah ber-NTPN (' + parsed.ntpn + ') tidak dapat dihapus oleh operator. Silakan edit atau hubungi Admin Dinas.');
+    }
+
+    sheet.deleteRow(row);
+    SpreadsheetApp.flush();
+    invalidateTaxCaches_([account.npsn], false);
+    logAdminAction_(
+      account.username,
+      'OPERATOR_HAPUS_TRANSAKSI',
+      'NO #' + actualNo + ' | NPSN ' + actualNpsn + ' | Belanja Rp ' + parsed.nilaiBelanja + ' | Pajak Rp ' + parsed.nilaiPajakSetor + ' | ' + String(parsed.uraianKegiatan || '').substring(0, 80)
+    );
+    return { status: 'success', deletedNo: actualNo, message: 'Transaksi #' + actualNo + ' berhasil dihapus.' };
+  } catch (err) {
+    return { status: 'error', message: err.message || String(err) };
+  } finally {
+    try { lock.releaseLock(); } catch (e) {}
+  }
+}
+
+/**
+ * Hapus Massal Transaksi Tidak Sesuai untuk Admin di Rekap Transaksi:
+ * Menghapus dari baris bawah ke atas (descending rowIdx) agar indeks baris tidak bergeser,
+ * memverifikasi NO & NPSN tiap baris, mencatat ke Log Admin, dan menginvalidasi cache.
+ */
+function deleteAdminTransactionsBatch(sessionToken, targets) {
+  var lock = LockService.getScriptLock();
+  try {
+    var admin = requireAdminSession_(sessionToken);
+    if (!targets || !targets.length) throw new Error('Tidak ada transaksi yang dipilih untuk dihapus.');
+    if (targets.length > 100) throw new Error('Maksimal 100 transaksi dalam sekali penghapusan massal.');
+
+    // Deduplikasi & urutkan dari baris terbawah (rowIdx terbesar) ke atas
+    var seenRow = {};
+    var cleanTargets = [];
+    for (var i = 0; i < targets.length; i++) {
+      var t = targets[i] || {};
+      var rIdx = Number(t.rowIdx);
+      if (isNaN(rIdx) || rIdx < 2 || seenRow[rIdx]) continue;
+      seenRow[rIdx] = true;
+      cleanTargets.push({ rowIdx: rIdx, no: text_(t.no), npsn: text_(t.npsn) });
+    }
+    if (!cleanTargets.length) throw new Error('Daftar transaksi yang dipilih tidak valid.');
+    cleanTargets.sort(function(a, b) { return b.rowIdx - a.rowIdx; });
+
+    lock.waitLock(15000);
+    var sheet = getSheet_('GOOGLE FORM REKAP PAJAK');
+    if (!sheet) throw new Error('Tab GOOGLE FORM REKAP PAJAK tidak ditemukan.');
+
+    var deletedCount = 0;
+    var skippedCount = 0;
+    var deletedNos = [];
+    var affectedNpsns = [];
+
+    for (var k = 0; k < cleanTargets.length; k++) {
+      var item = cleanTargets[k];
+      var curLast = sheet.getLastRow();
+      if (item.rowIdx < 2 || item.rowIdx > curLast) {
+        skippedCount++;
+        continue;
+      }
+      var ref = sheet.getRange(item.rowIdx, 1, 1, 3).getDisplayValues()[0];
+      var refNo = text_(ref[0]);
+      var refNpsn = text_(ref[1]).replace(/^'+/, '');
+      if (refNo !== item.no || refNpsn !== item.npsn) {
+        skippedCount++;
+        continue;
+      }
+      sheet.deleteRow(item.rowIdx);
+      deletedCount++;
+      deletedNos.push('#' + refNo + '(' + refNpsn + ')');
+      affectedNpsns.push(refNpsn);
+    }
+
+    if (deletedCount > 0) {
+      SpreadsheetApp.flush();
+      invalidateTaxCaches_(affectedNpsns, false);
+      logAdminAction_(
+        admin.username,
+        'HAPUS_MASSAL_TRANSAKSI',
+        deletedCount + ' transaksi dihapus' + (skippedCount ? ' (' + skippedCount + ' dilewati)' : '') + ': ' + deletedNos.slice(0, 15).join(', ') + (deletedNos.length > 15 ? ' ...' : '')
+      );
+    }
+
+    return {
+      status: 'success',
+      deletedCount: deletedCount,
+      skippedCount: skippedCount,
+      message: deletedCount > 0
+        ? ('Berhasil menghapus ' + deletedCount + ' transaksi secara permanen.' + (skippedCount ? ' (' + skippedCount + ' baris dilewati karena data telah berubah).' : ''))
+        : 'Tidak ada transaksi yang terhapus karena data telah berubah. Silakan muat ulang daftar.'
+    };
   } catch (err) {
     return { status: 'error', message: err.message || String(err) };
   } finally {
@@ -2791,6 +3028,7 @@ function simpanBatchDataRekap(items, sessionToken) {
 
     SpreadsheetApp.flush();
     try { lock.releaseLock(); } catch (e) {}
+    invalidateTaxCaches_([npsn], false);
     clearMasterDataCache_();
 
     return {
@@ -2836,6 +3074,7 @@ function updateBatchNtpn(updates, sessionToken) {
 
     var successCount = 0;
     var updatedNos = [];
+    var affectedNpsns = [];
 
     for (var i = 0; i < updates.length; i++) {
       var u = updates[i];
@@ -2878,6 +3117,7 @@ function updateBatchNtpn(updates, sessionToken) {
       ntpnCols[arrayIdx][1] = "'" + tglVal;
       successCount++;
       updatedNos.push(expectedNo);
+      affectedNpsns.push(rowOwner);
     }
 
     if (successCount > 0) {
@@ -2896,6 +3136,7 @@ function updateBatchNtpn(updates, sessionToken) {
 
     SpreadsheetApp.flush();
     try { lock.releaseLock(); } catch (e) {}
+    if (successCount > 0) invalidateTaxCaches_(affectedNpsns, false);
 
     return {
       status: 'success',
@@ -3369,6 +3610,7 @@ function archivePriorYearTransactions(sessionToken, targetYear) {
     logAdminAction_(admin.username, 'ARSIP_TAHUN', movedRows.length + ' transaksi dipindah ke ' + archiveSheetName);
     SpreadsheetApp.flush();
     try { lock.releaseLock(); } catch (e) {}
+    invalidateTaxCaches_([], true);
 
     return {
       status: 'success',

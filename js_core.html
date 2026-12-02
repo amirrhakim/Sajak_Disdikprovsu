@@ -225,9 +225,7 @@
     function showSimpleModal(title, desc, callback) {
         $('modalTitle').textContent = title;
         $('modalDesc').textContent = desc;
-        $('modalReceiptBox').classList.add('hidden');
-        $('btnPrintReceipt').classList.add('hidden');
-        $('btnGoHistory').classList.add('hidden');
+        if ($('btnGoHistory')) $('btnGoHistory').classList.add('hidden');
         $('modalSuccess').classList.remove('hidden');
         window.modalCallback = callback || null;
     }

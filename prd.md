@@ -218,6 +218,23 @@ ZONA BAWAH: MASTER CONTEXT & LOGIKA SISTEM TERKINI (LIVING CONTEXT)
   - Menggambar ulang `07_dashboard_admin.svg` agar mencerminkan tampilan terbaru 4 tab Admin, tombol `📊 Rekonsiliasi Keseluruhan` & `📦 Arsip Tahun`, filter 5 kolom Radar Kepatuhan, dan tabel 6 kolom proporsional.
   - Menyelaraskan label pajak (`PPN`) dan sumber dana (`BOSP Reguler`) pada `04_kalkulator_pajak_bagian_c_d_e.svg` dan `05_riwayat_dan_cetak_bpp.svg`.
 
+### Pembaruan Sprint 8: Paket Optimasi Performa Menyeluruh, Hapus Terbatas Operator, Penghapusan Struk Bukti Satuan, & Hapus Massal Transaksi Admin (3 Desember 2026)
+* **Optimasi Performa Backend (`code.gs`) & Frontend (`index.html`, `js_operator.html`):**
+  - **Cache RAM Terchunking (`CacheService`)**: Cache 6 jam untuk `getNormalizedNpsnSchools_()` (`SAJAK_NPSN_SCHOOLS_V1`), cache 3 menit untuk `getAdminTaxRows_()` (`SAJAK_ADMIN_TAX_V1`), dan cache 5 menit per-NPSN untuk `getRiwayatPajakData_()` (`SAJAK_HIST_<ver>_<npsn>`) lengkap dengan auto-invalidasi presisi (`invalidateTaxCaches_`).
+  - **Fast Sheet Reader (`getFastTaxRows_`)**: Menggunakan `getValues()` + normalisasi objek `Date` ISO di V8 RAM (~2–3× lebih cepat dari `getDisplayValues()` pada tabel ribuan baris).
+  - **Optimasi `simpanDataRekap()` & `loginOperator()`**: Menghapus pembacaan ulang seluruh sheet setelah simpan satuan, hanya membersihkan cache master jika rekanan benar-benar baru, meng-cache pengecekan skema login (`SAJAK_SCHEMA_OK_V5`), dan menghilangkan `SpreadsheetApp.flush()` sinkron saat tulis `LAST_LOGIN`.
+  - **Lazy-Load SheetJS (~850 KB)**: `xlsx.full.min.js` tidak lagi diunduh saat halaman login; dimuat dinamis lewat `ensureXlsxLoaded_()` hanya saat fitur *Import BKU ARKAS* dibuka.
+* **Hak Hapus Terbatas Operator (`deleteOperatorTransaction`):**
+  - Operator sekolah/unit dinas dapat menghapus transaksinya sendiri **hanya jika belum ber-NTPN** atau jalur **SIPLah/E-Katalog**. Transaksi yang sudah ber-NTPN (16 karakter) dikunci di UI maupun backend.
+  - Dilengkapi validasi kepemilikan `NPSN`, `LockService`, kunci ganda (`rowIdx` + `NO`), serta pencatatan wajib ke `Log Admin` (`OPERATOR_HAPUS_TRANSAKSI`).
+* **Penghapusan Bukti Struk Input Satuan (Fokus Cetak BPP Bulanan):**
+  - Menghapus `#modalReceiptBox`, `#btnPrintReceipt`, `showReceiptModal()`, `printRowReceipt()`, `printCurrentReceipt()`, `printAdminTransaction()`, dan tombol `Bukti` di tabel Riwayat/Rekap Transaksi.
+  - Pasca-simpan transaksi kini langsung menampilkan **Toast Sukses cepat** agar alur input kuitansi beruntun jauh lebih gesit dan fokus pada **Cetak BPP Bulanan (A4 Landscape)**. Tautan dokumen asli Google Drive (`🔗 Dokumen`) tetap dipertahankan.
+* **Fitur Baru Admin — Hapus Massal Transaksi Tidak Sesuai (`deleteAdminTransactionsBatch`):**
+  - Menambahkan kolom **Checkbox** + *Select All* halaman aktif (`#adminTxSelectAll`) serta **Bilah Aksi Mengambang** (`#adminTxBulkBar`) di menu **Rekap Transaksi Admin**.
+  - Backend menghapus hingga 100 baris per batch secara aman dari **baris terbawah ke atas** (*descending `rowIdx`*) dalam `LockService`, memverifikasi `NO` & `NPSN` tiap baris (melewati baris yang berubah tanpa membatalkan yang valid), mencatat ke `Log Admin` (`HAPUS_MASSAL_TRANSAKSI`), dan langsung menginvalidasi cache.
+
+
 
 
 

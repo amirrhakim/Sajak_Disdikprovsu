@@ -6,7 +6,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Sistem Rekapitulasi Pajak Satuan Pendidikan</title>
   <script src="https://cdn.tailwindcss.com"></script>
-  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+  <!-- SheetJS (xlsx.full.min.js) dimuat secara lazy-load saat fitur Import BKU ARKAS dibuka -->
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;900&display=swap" rel="stylesheet">
   <?!= include('css'); ?>
 </head>
@@ -1122,6 +1122,11 @@
           <table class="w-full min-w-[1100px] text-left text-xs">
             <thead class="bg-slate-100 text-slate-600 uppercase">
               <tr>
+                <th class="p-3 w-10 text-center">
+                  <input type="checkbox" id="adminTxSelectAll" onchange="toggleSelectAllAdminTx(this.checked)"
+                    title="Pilih semua transaksi di halaman ini"
+                    class="rounded border-slate-300 text-rose-600 focus:ring-rose-500 cursor-pointer">
+                </th>
                 <th class="p-3">Sekolah / Unit</th>
                 <th class="p-3">Tanggal / Dana</th>
                 <th class="p-3">Uraian / Rekanan</th>
@@ -1133,7 +1138,7 @@
             </thead>
             <tbody id="adminTxBody" class="divide-y divide-slate-100">
               <tr>
-                <td colspan="7" class="p-8 text-center text-slate-400">Belum ada data.</td>
+                <td colspan="8" class="p-8 text-center text-slate-400">Belum ada data.</td>
               </tr>
             </tbody>
           </table>
@@ -1147,6 +1152,18 @@
             <button type="button" onclick="changeAdminTxPage(1)" id="adminTxNext"
               class="px-3.5 py-1.5 border border-slate-300 rounded-lg text-xs font-medium hover:bg-slate-50 disabled:opacity-40 disabled:cursor-not-allowed">Berikutnya</button>
           </div>
+        </div>
+
+        <!-- Floating Bulk Delete Bar Admin Rekap Transaksi -->
+        <div id="adminTxBulkBar"
+          class="hidden fixed bottom-5 left-1/2 -translate-x-1/2 z-40 bg-slate-900 text-white px-5 py-3 rounded-2xl shadow-2xl border border-slate-700 flex flex-wrap items-center gap-3 sm:gap-4">
+          <span id="adminTxBulkCount" class="text-xs sm:text-sm font-bold text-rose-300">0 transaksi dipilih</span>
+          <button type="button" id="btnExecAdminTxBulkDelete" onclick="executeBulkDeleteAdminTx()"
+            class="px-4 py-2 bg-rose-600 hover:bg-rose-700 text-white rounded-xl text-xs font-bold shadow-sm transition-colors cursor-pointer flex items-center gap-1.5">
+            <span>🗑️ Hapus Massal Terpilih</span>
+          </button>
+          <button type="button" onclick="clearSelectedAdminTx()"
+            class="text-xs text-slate-400 hover:text-white underline transition-colors cursor-pointer">Batal</button>
         </div>
       </section>
 
@@ -1339,12 +1356,7 @@
           <p class="text-xs text-slate-500" id="modalDesc">Data telah tercatat di database Rekap Pajak.</p>
         </div>
       </div>
-      <div id="modalReceiptBox"
-        class="hidden bg-slate-50 rounded-xl p-4 border border-slate-200 text-xs space-y-2 text-slate-700"></div>
       <div class="pt-2 flex flex-col sm:flex-row gap-2">
-        <button type="button" id="btnPrintReceipt" onclick="printCurrentReceipt()"
-          class="hidden flex-1 py-2.5 px-4 bg-slate-800 hover:bg-slate-900 text-white font-semibold rounded-xl text-xs transition-all">Cetak
-          Bukti (PDF)</button>
         <button type="button" id="btnGoHistory" onclick="closeModalAndViewHistory()"
           class="hidden flex-1 py-2.5 px-4 bg-emerald-100 hover:bg-emerald-200 text-emerald-800 font-semibold rounded-xl text-xs transition-all">Lihat
           Riwayat Pajak</button>
