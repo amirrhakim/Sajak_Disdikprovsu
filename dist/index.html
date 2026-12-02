@@ -2191,7 +2191,40 @@
      * 2. Mode Cloudflare Pages / Eksternal -> memakai fetch() POST ke /api (Edge Proxy)
      *    atau window.SAJAK_GAS_API_URL (direct GAS Web App URL).
      */
+    var SESSION_STORAGE_KEY = 'sajak_active_session_token';
+
+    function isExpiredSessionResponse_(methodName, res) {
+        if (!sessionData || methodName === 'loginOperator' || methodName === 'restoreSession' || methodName === 'logoutSession') return false;
+        if (!res || res.status !== 'error' || !res.message) return false;
+        return /sesi.*(?:tidak valid|berakhir|kedaluwarsa)/i.test(String(res.message));
+    }
+
+    function forceReloginOnExpiredSession_(msg) {
+        try {
+            if (typeof saveFormDraft === 'function') saveFormDraft();
+            sessionStorage.removeItem(SESSION_STORAGE_KEY);
+        } catch (e) {}
+        sessionData = null;
+        if (typeof clearAllUserState === 'function') clearAllUserState();
+        if ($('adminDashboard')) $('adminDashboard').classList.add('hidden');
+        if ($('appView')) $('appView').classList.add('hidden');
+        if ($('loginView')) $('loginView').classList.remove('hidden');
+        var errBox = $('loginError');
+        if (errBox) {
+            errBox.textContent = msg || 'Sesi login Anda telah berakhir. Draf isian tetap aman tersimpan — silakan masuk kembali.';
+            errBox.classList.remove('hidden');
+        }
+        showToast('Sesi login telah berakhir. Silakan login kembali (draf form Anda tetap tersimpan).', 'warning', 4500);
+    }
+
     function callGasServer_(methodName, args, onSuccess, onFailure) {
+        function handleOk_(res) {
+            if (isExpiredSessionResponse_(methodName, res)) {
+                forceReloginOnExpiredSession_(res.message);
+                return;
+            }
+            if (typeof onSuccess === 'function') onSuccess(res);
+        }
         function handleFail_(err) {
             if (typeof onFailure === 'function') {
                 onFailure(err);
@@ -2203,9 +2236,7 @@
         if (typeof google !== 'undefined' && google.script && google.script.run) {
             try {
                 var runner = google.script.run
-                    .withSuccessHandler(function (res) {
-                        if (typeof onSuccess === 'function') onSuccess(res);
-                    })
+                    .withSuccessHandler(handleOk_)
                     .withFailureHandler(handleFail_);
                 if (typeof runner[methodName] !== 'function') {
                     handleFail_(new Error('Fungsi server "' + methodName + '" tidak ditemukan.'));
@@ -2253,7 +2284,7 @@
                 });
             })
             .then(function (data) {
-                if (typeof onSuccess === 'function') onSuccess(data);
+                handleOk_(data);
             })
             .catch(function (err) {
                 handleFail_(err);
@@ -2933,6 +2964,65 @@
         }
     }
 
+    var LOGIN_BTN_DEFAULT_HTML = '<span>Masuk ke Sistem</span><svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14 5l7 7m0 0l-7 7m7-7H3"></path></svg>';
+
+    function applyAuthenticatedSession_(res, isRestored) {
+        clearAllUserState();
+        sessionData = res;
+        try {
+            if (res.sessionToken) sessionStorage.setItem(SESSION_STORAGE_KEY, String(res.sessionToken));
+        } catch (e) {}
+
+        $('loginView').classList.add('hidden');
+        $('appView').classList.remove('hidden');
+        populateMasterDropdowns(res.master);
+        $('btnTopPassword').classList.remove('hidden');
+
+        if (res.role === 'ADMIN') {
+            $('topbarSchoolName').textContent = 'Admin: ' + res.admin.nama;
+            $('operatorNav').classList.add('hidden');
+            $('operatorWorkspace').classList.add('hidden');
+            $('adminDashboard').classList.remove('hidden');
+            if (typeof populateAdminFilters === 'function') populateAdminFilters(res.master);
+            if (typeof switchAdminTab === 'function') switchAdminTab('overview');
+            if (typeof loadAdminOverview === 'function') loadAdminOverview();
+            return;
+        }
+
+        applyRoleLabels();
+        $('operatorNav').classList.remove('hidden');
+        $('adminDashboard').classList.add('hidden');
+        $('operatorWorkspace').classList.remove('hidden');
+        $('topbarSchoolName').textContent = res.operator.namaOperator + ' (' + (isUnit() ? 'Kode: ' : 'NPSN: ') + res.operator.npsn + ')';
+
+        if (res.initialHistory) {
+            historyCache['1__'] = res.initialHistory;
+            if (typeof renderRiwayatTable === 'function') renderRiwayatTable(res.initialHistory);
+        } else {
+            setTimeout(function () {
+                if (typeof loadRiwayatServer === 'function') loadRiwayatServer(1, false);
+            }, 80);
+        }
+
+        if (!res.operator.hasProfil) {
+            var pf = res.operator.prefill || {};
+            $('p_npsn').value = res.operator.npsn || '';
+            $('p_namaSekolah').value = pf.namaSekolah || res.operator.namaOperator || '';
+            $('p_subUnitCoretax').value = pf.subUnitCoretax || '';
+            $('p_kabKota').value = isUnit() ? (pf.wilayahBinaan || '') : (pf.kabKota || '');
+            $('p_cabangDinas').value = pf.cabangDinas || '';
+
+            switchTab('formProfil');
+            if (!isRestored) {
+                var roleLabel = isUnit() ? 'Profil Unit Kerja' : 'Profil Satuan Pendidikan';
+                showSimpleModal('Lengkapi Profil Terlebih Dahulu', 'Selamat datang! Silakan periksa dan simpan ' + roleLabel + ' Anda terlebih dahulu sebelum membuka menu Input Pajak.');
+            }
+        } else {
+            setSessionProfil(res.operator.profil);
+            switchTab('formPajak');
+        }
+    }
+
     function handleLogin(e) {
         if (e && e.preventDefault) e.preventDefault();
         var user = String($('loginUser').value || '').trim();
@@ -2946,70 +3036,53 @@
 
         callGasServer_('loginOperator', [user, pass], function (res) {
             btn.disabled = false;
-            btn.innerHTML = '<span>Masuk ke Sistem</span>';
+            btn.innerHTML = LOGIN_BTN_DEFAULT_HTML;
             if (!res || res.status !== 'success') {
                 errBox.textContent = (res && res.message) ? res.message : 'Gagal memverifikasi akun.';
                 errBox.classList.remove('hidden');
                 return;
             }
-
-            clearAllUserState();
-            sessionData = res;
-            $('loginView').classList.add('hidden');
-            $('appView').classList.remove('hidden');
-            populateMasterDropdowns(res.master);
-            $('btnTopPassword').classList.remove('hidden');
-
-            if (res.role === 'ADMIN') {
-                $('topbarSchoolName').textContent = 'Admin: ' + res.admin.nama;
-                $('operatorNav').classList.add('hidden');
-                $('operatorWorkspace').classList.add('hidden');
-                $('adminDashboard').classList.remove('hidden');
-                if (typeof populateAdminFilters === 'function') populateAdminFilters(res.master);
-                if (typeof switchAdminTab === 'function') switchAdminTab('overview');
-                if (typeof loadAdminOverview === 'function') loadAdminOverview();
-                return;
-            }
-
-            applyRoleLabels();
-            $('operatorNav').classList.remove('hidden');
-            $('adminDashboard').classList.add('hidden');
-            $('operatorWorkspace').classList.remove('hidden');
-            $('topbarSchoolName').textContent = res.operator.namaOperator + ' (' + (isUnit() ? 'Kode: ' : 'NPSN: ') + res.operator.npsn + ')';
-
-            if (res.initialHistory) {
-                historyCache['1__'] = res.initialHistory;
-                if (typeof renderRiwayatTable === 'function') renderRiwayatTable(res.initialHistory);
-            } else {
-                setTimeout(function () {
-                    if (typeof loadRiwayatServer === 'function') loadRiwayatServer(1, false);
-                }, 80);
-            }
-
-            if (!res.operator.hasProfil) {
-                var pf = res.operator.prefill || {};
-                $('p_npsn').value = res.operator.npsn || '';
-                $('p_namaSekolah').value = pf.namaSekolah || res.operator.namaOperator || '';
-                $('p_subUnitCoretax').value = pf.subUnitCoretax || '';
-                $('p_kabKota').value = isUnit() ? (pf.wilayahBinaan || '') : (pf.kabKota || '');
-                $('p_cabangDinas').value = pf.cabangDinas || '';
-
-                switchTab('formProfil');
-                var roleLabel = isUnit() ? 'Profil Unit Kerja' : 'Profil Satuan Pendidikan';
-                showSimpleModal('Lengkapi Profil Terlebih Dahulu', 'Selamat datang! Silakan periksa dan simpan ' + roleLabel + ' Anda terlebih dahulu sebelum membuka menu Input Pajak.');
-            } else {
-                setSessionProfil(res.operator.profil);
-                switchTab('formPajak');
-            }
+            applyAuthenticatedSession_(res, false);
         }, function (err) {
             btn.disabled = false;
-            btn.innerHTML = '<span>Masuk ke Sistem</span>';
+            btn.innerHTML = LOGIN_BTN_DEFAULT_HTML;
             errBox.textContent = err && err.message ? err.message : String(err);
             errBox.classList.remove('hidden');
         });
     }
 
+    function tryRestoreSessionOnLoad_() {
+        var savedToken = '';
+        try {
+            savedToken = sessionStorage.getItem(SESSION_STORAGE_KEY) || '';
+        } catch (e) {}
+        if (!savedToken) return;
+
+        var btn = $('btnLogin');
+        if (btn) {
+            btn.disabled = true;
+            btn.innerHTML = '<span class="spinner"></span><span>Memulihkan sesi aktif...</span>';
+        }
+        callGasServer_('restoreSession', [savedToken], function (res) {
+            if (btn) {
+                btn.disabled = false;
+                btn.innerHTML = LOGIN_BTN_DEFAULT_HTML;
+            }
+            if (res && res.status === 'success') {
+                applyAuthenticatedSession_(res, true);
+            } else {
+                try { sessionStorage.removeItem(SESSION_STORAGE_KEY); } catch (e) {}
+            }
+        }, function () {
+            if (btn) {
+                btn.disabled = false;
+                btn.innerHTML = LOGIN_BTN_DEFAULT_HTML;
+            }
+        });
+    }
+
     function handleLogout() {
+        try { sessionStorage.removeItem(SESSION_STORAGE_KEY); } catch (e) {}
         if (sessionData && sessionData.sessionToken) {
             callGasServer_('logoutSession', [String(sessionData.sessionToken)], function () { }, function () { });
         }
@@ -3066,6 +3139,7 @@
                 return;
             }
             sessionData.sessionToken = res.sessionToken;
+            try { sessionStorage.setItem(SESSION_STORAGE_KEY, String(res.sessionToken)); } catch (e) {}
             closePasswordModal();
             showSimpleModal('Password Berhasil Diubah', 'Gunakan password baru pada login berikutnya.');
         }, function (ex) {
@@ -3173,6 +3247,40 @@
             }
         }
     }
+
+    /* ===================== SENTUHAN UX WEB MODERN (ESC, OFFLINE, AUTO-RESTORE F5) ===================== */
+    document.addEventListener('keydown', function (ev) {
+        if (ev.key !== 'Escape') return;
+        var modalOrder = [
+            ['modalCustomDialog', function () { var c = $('customDialogCancelBtn'); if (c) c.click(); else $('modalCustomDialog').classList.add('hidden'); }],
+            ['modalPassword', closePasswordModal],
+            ['modalSchoolDetail', function () { if (typeof closeSchoolDetailModal === 'function') closeSchoolDetailModal(); }],
+            ['modalImportArkas', function () { if (typeof closeImportArkasModal === 'function') closeImportArkasModal(); }],
+            ['modalBulkNtpn', function () { if (typeof closeBulkNtpnModal === 'function') closeBulkNtpnModal(); }],
+            ['modalRekonsiliasiBpk', function () { if (typeof closeRekonsiliasiBpkModal === 'function') closeRekonsiliasiBpkModal(); }],
+            ['modalArchiveAdmin', function () { if (typeof closeArchiveModal === 'function') closeArchiveModal(); }],
+            ['modalSuccess', closeModalSuccess]
+        ];
+        for (var i = 0; i < modalOrder.length; i++) {
+            var el = $(modalOrder[i][0]);
+            if (el && !el.classList.contains('hidden')) {
+                ev.preventDefault();
+                modalOrder[i][1]();
+                break;
+            }
+        }
+    });
+
+    window.addEventListener('offline', function () {
+        showToast('Koneksi internet terputus. Draf isian Anda tetap aman tersimpan otomatis di browser.', 'warning', 4500);
+    });
+    window.addEventListener('online', function () {
+        showToast('Koneksi internet kembali terhubung.', 'success', 2500);
+    });
+
+    window.addEventListener('DOMContentLoaded', function () {
+        tryRestoreSessionOnLoad_();
+    });
 </script>
   <script>
     /**
@@ -3563,6 +3671,10 @@
         ['p_uraianKegiatan', 'p_namaPerusahaan', 'p_alamatPerusahaan', 'p_npwpPerusahaan', 'p_bppTanggal', 'p_nilaiBelanja',
             'p_nilaiPajakSetor', 'p_jenisPajakRincian', 'p_tanggalBilling', 'p_noBilling', 'p_noFaktur', 'p_noBupot', 'p_ntpn', 'p_tanggalSetor', 'p_ket', 'p_linkBukti', 'p_noArkas', 'p_noInvoiceSiplah']
             .forEach(function (id) { if ($(id)) $(id).value = ''; });
+        if ($('p_bppTanggal')) {
+            var nowLocal = new Date(Date.now() - new Date().getTimezoneOffset() * 60000);
+            $('p_bppTanggal').value = nowLocal.toISOString().slice(0, 10);
+        }
         ['p_jenisPengadaan', 'p_bppJenisPajak', 'p_sumberDana'].forEach(function (id) { if ($(id)) $(id).selectedIndex = 0; });
         if ($('p_jalurBelanja')) {
             $('p_jalurBelanja').value = 'NON_SIPLAH';
@@ -3938,12 +4050,23 @@
             ? 'BULAN ' + bulanNames[bulanFilter].toUpperCase() + ' ' + (tahunFilter || '2026')
             : (tahunFilter ? 'TAHUN ' + tahunFilter : 'SEMUA PERIODE');
 
-        showSimpleModal('Menyiapkan Laporan BPP...', 'Sedang mengambil seluruh transaksi untuk periode ' + periodeTitle + '. Mohon tunggu...');
+        // Buka tab cetak secara sinkron tepat pada klik pengguna agar tidak diblokir pop-up blocker browser modern
+        var printWin = window.open('', '_blank');
+        if (!printWin) {
+            showToast('Pop-up diblokir browser. Izinkan pop-up pada situs ini untuk mencetak BPP Bulanan.', 'warning');
+            return;
+        }
+        printWin.document.write(
+            '<!DOCTYPE html><html><head><title>Menyiapkan BPP Bulanan...</title></head>' +
+            '<body style="font-family:Arial,sans-serif;display:flex;align-items:center;justify-content:center;height:90vh;color:#065f46;margin:0;">' +
+            '<div style="text-align:center;"><div style="font-size:16px;font-weight:bold;margin-bottom:6px;">Menyiapkan Dokumen BPP — ' + escapeHtml(periodeTitle) + '</div>' +
+            '<div style="font-size:12px;color:#64748b;">Sedang memuat transaksi dari database SAJAK, mohon tunggu sebentar...</div></div></body></html>'
+        );
 
         // Batas 5.000 baris selaras dengan ekspor Excel agar seluruh transaksi 1 tahun tercakup
         callGasServer_('getRiwayatPajakByNpsn', [String(sessionData.operator.npsn), 1, 5000, '', '', String(sessionData.sessionToken)], function (res) {
-            closeModalSuccess();
             if (!res || res.status === 'error') {
+                try { printWin.close(); } catch (e) {}
                 showToast(res && res.message ? res.message : 'Gagal mengambil data BPP.', 'error');
                 return;
             }
@@ -3961,24 +4084,26 @@
             }
 
             if (filtered.length === 0) {
+                try { printWin.close(); } catch (e) {}
                 showToast('Tidak ada transaksi pajak pada periode ' + periodeTitle + '. Pastikan tanggal BPP sesuai.', 'warning');
                 return;
             }
 
-            renderPrintBppDocument(filtered, periodeTitle, profil);
+            renderPrintBppDocument(filtered, periodeTitle, profil, printWin);
         }, function (err) {
-            closeModalSuccess();
+            try { printWin.close(); } catch (e) {}
             showToast('Gagal mengambil data BPP: ' + (err && err.message ? err.message : String(err)), 'error');
         });
     }
 
-    function renderPrintBppDocument(items, periodeTitle, p) {
+    function renderPrintBppDocument(items, periodeTitle, p, existingWin) {
         var unit = isUnit();
-        var w = window.open('', '_blank');
+        var w = existingWin || window.open('', '_blank');
         if (!w) {
             showToast('Pop-up diblokir browser. Izinkan pop-up untuk mencetak BPP Bulanan.', 'warning');
             return;
         }
+        w.document.open();
 
         var totalBelanja = 0, totalPajak = 0, totalLunasNtpn = 0;
         var rowsHtml = '';
@@ -4647,7 +4772,12 @@
             var rincianPajak = 'Belanja di bawah batasan pungutan pajak';
             var estimasiPajak = 0;
 
-            if (uraianLower.indexOf('makan') >= 0 || uraianLower.indexOf('minum') >= 0 || uraianLower.indexOf('snack') >= 0 || uraianLower.indexOf('konsumsi') >= 0) {
+            if (isSiplah) {
+                // PMK 58/2022: Seluruh pajak transaksi SIPLah dipungut otomatis oleh mitra marketplace -> Setor Bendahara = Rp 0
+                bppPajak = 'PPN';
+                rincianPajak = 'PPN & PPh 22 SIPLah (Dipungut PPMSE Mitra - Setor Bendahara Rp 0)';
+                estimasiPajak = 0;
+            } else if (uraianLower.indexOf('makan') >= 0 || uraianLower.indexOf('minum') >= 0 || uraianLower.indexOf('snack') >= 0 || uraianLower.indexOf('konsumsi') >= 0) {
                 bppPajak = 'PPh Pasal 23';
                 rincianPajak = 'PPh 23 - Jasa Katering / Makanan';
                 estimasiPajak = Math.round(belanja * 0.02);
@@ -4664,11 +4794,7 @@
                 rincianPajak = 'PPh 23 - Jasa Perawatan / Pemeliharaan / Perbaikan';
                 estimasiPajak = Math.round(belanja * 0.02);
             } else {
-                if (isSiplah) {
-                    bppPajak = 'PPN';
-                    rincianPajak = 'PPN - Belanja SIPLah (Dipungut PPMSE Mitra)';
-                    estimasiPajak = Math.round((11 / 111) * belanja);
-                } else if (belanja > 2000000) {
+                if (belanja > 2000000) {
                     bppPajak = 'PPN';
                     rincianPajak = 'PPN - Pembelian Barang / Bahan Belanja Modal';
                     estimasiPajak = Math.round((11 / 111) * belanja);
@@ -4699,7 +4825,7 @@
                 isSiplah: isSiplah,
                 jalurBelanja: isSiplah ? 'SIPLAH' : 'NON_SIPLAH',
                 jenisPengadaan: isSiplah ? 'E-Marketplace / SIPLah' : 'Pengadaan Langsung',
-                sumberDana: 'BOS Reguler'
+                sumberDana: 'BOSP Reguler'
             });
         }
 
@@ -4765,6 +4891,11 @@
         if (!it) return;
         it.bppJenisPajak = newTax;
         it.jenisPajakRincian = newTax;
+        if (it.isSiplah) {
+            it.nilaiPajakSetor = 0;
+            renderArkasPreviewTable();
+            return;
+        }
         if (newTax === 'PPN') {
             it.nilaiPajakSetor = Math.round((11 / 111) * it.nilaiBelanja);
         } else if (newTax === 'PPh Pasal 22' || newTax === 'PPh 22') {
@@ -4836,7 +4967,7 @@
                 noBupot: it.isSiplah ? '-' : '',
                 ntpn: it.isSiplah ? 'SIPLAH' : '',
                 tanggalSetor: it.isSiplah ? it.bppTanggal : '',
-                sumberDana: it.sumberDana || 'BOS Reguler',
+                sumberDana: it.sumberDana || 'BOSP Reguler',
                 ket: 'Import Cepat BKU ARKAS: ' + (it.noArkas || '-'),
                 noArkas: it.noArkas || '',
                 noInvoiceSiplah: it.noInvoiceSiplah || '',

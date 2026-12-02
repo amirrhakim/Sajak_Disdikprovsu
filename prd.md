@@ -244,6 +244,21 @@ ZONA BAWAH: MASTER CONTEXT & LOGIKA SISTEM TERKINI (LIVING CONTEXT)
   - `functions/api.js`: Edge Proxy untuk kompatibilitas Cloudflare Pages klasik.
   - `build_cloudflare.js`: Merakit `index.html` + 5 berkas include menjadi `dist/index.html` statis murni tanpa sisa scriptlet `<?!= include(...) ?>`.
 
+### Pembaruan Sprint 10: Penuntasan 6 Temuan Audit Logika, Auto-Healing Row Lookup, Sesi Tahan F5, & Proxy 2-Tahap Deterministik (3 Desember 2026)
+* **Anti-Konflik Pergeseran Baris (`resolveRekapRowIdx_`) & Sinkronisasi Cache Global (`code.gs`):**
+  - Menambahkan *auto-healing row lookup* berbasis `(NO + NPSN)` pada `simpanDataRekap` (edit), `deleteOperatorTransaction`, `deleteAdminTransaction`, dan `deleteAdminTransactionsBatch` sehingga pergeseran baris akibat penghapusan serentak oleh pengguna lain otomatis disembuhkan tanpa gagal.
+  - Mengaktifkan `invalidateTaxCaches_(..., true)` (`bumpGlobalVersion = true`) pada seluruh fungsi hapus baris, serta memperbaiki pencocokan kunci `namaRekanan.toUpperCase()` pada `rekananMap`.
+* **Sesi Tahan Refresh (`F5`) & Auto-Handle Sesi Kedaluwarsa (`code.gs` & `js_core.html`):**
+  - Menambahkan API `restoreSession(sessionToken)` (terdaftar di whitelist `doPost`) dan penyimpanan `sessionStorage` sehingga menekan `F5` langsung memulihkan dashboard aktif tanpa login ulang.
+  - Jika token sesi telah kedaluwarsa/dicabut, `callGasServer_()` otomatis mengamankan draf formulir ke `localStorage` dan mengarahkan kembali ke layar login secara rapi.
+* **Anti-Blokir Pop-Up Cetak BPP & Koreksi Pajak Impor ARKAS (`js_operator.html`):**
+  - `cetakBppBulanan()` membuka jendela cetak secara sinkron tepat pada klik pengguna sebelum pemanggilan server asinkron sehingga 100% bebas blokir *pop-up blocker* browser modern.
+  - Baris `SIPLah` pada impor BKU ARKAS ditetapkan `nilaiPajakSetor = 0` (sesuai PMK 58/2022) dengan sumber dana default `BOSP Reguler`.
+* **Proxy Redirect 2-Tahap Deterministik (`worker.js` & `functions/api.js`) & Sentuhan UX Modern:**
+  - Menangani redirect `302` Google Apps Script secara eksplisit (`POST` manual ➡️ baca header `Location` ➡️ `GET` bersih tanpa body POST) lengkap dengan diagnosis otomatis jika akses GAS belum `Anyone` atau `doPost` belum di-deploy ke `New version`.
+  - Menambahkan dukungan tombol `Esc` penutup modal, detektor jaringan *offline/online*, pemulihan ikon panah tombol Login, serta default *Tanggal BPP* hari ini untuk input baru.
+
+
 
 
 

@@ -706,6 +706,7 @@ function doPost(e) {
 
     var apiMap = {
       loginOperator: loginOperator,
+      restoreSession: restoreSession,
       logoutSession: logoutSession,
       changeOwnPassword: changeOwnPassword,
       getMasterData: getMasterData,
@@ -968,6 +969,49 @@ function logoutSession(sessionToken) {
   var token = text_(sessionToken);
   if (token) CacheService.getScriptCache().remove('SAJAK_SESSION_' + token);
   return { status: 'success' };
+}
+
+/**
+ * Memulihkan sesi pengguna aktif saat halaman browser di-refresh (F5) tanpa harus login ulang,
+ * selama token di CacheService (6 jam) masih sah dan belum dicabut Admin.
+ */
+function restoreSession(sessionToken) {
+  try {
+    var account = getSessionAccount_(sessionToken);
+    if (!account) {
+      return { status: 'expired', message: 'Sesi telah berakhir. Silakan login kembali.' };
+    }
+    var master = getMasterData();
+    if (account.role === 'ADMIN') {
+      return {
+        status: 'success',
+        role: 'ADMIN',
+        sessionToken: text_(sessionToken),
+        admin: { username: account.username, nama: account.namaOperator },
+        master: master
+      };
+    }
+    var profil = getProfilSekolahDataByNpsn_(account.npsn);
+    var prefill = buildDefaultProfilePrefill_(account.npsn, account.namaOperator, account.role, master);
+    return {
+      status: 'success',
+      role: account.role,
+      sessionToken: text_(sessionToken),
+      operator: {
+        username: account.username,
+        npsn: account.npsn,
+        namaOperator: account.namaOperator,
+        isCabdis: isCabdisCode_(account.npsn) || isCabdisCode_(account.username) || /CABANG\s+DINAS/i.test(account.namaOperator),
+        hasProfil: profil !== null,
+        profil: profil,
+        prefill: prefill
+      },
+      master: master,
+      initialHistory: null
+    };
+  } catch (err) {
+    return { status: 'error', message: err && err.message ? err.message : String(err) };
+  }
 }
 
 function loginOperator(username, password) {
@@ -1842,6 +1886,41 @@ function mapJenisObjekToBppCategory_(kode, jenis) {
 
 /* ===================== TRANSAKSI PAJAK ===================== */
 
+/**
+ * Auto-Healing Row Lookup: Menemukan baris transaksi secara akurat meskipun terjadi pergeseran
+ * nomor baris (rowIdx shift) akibat penghapusan baris di atasnya oleh pengguna lain.
+ */
+function resolveRekapRowIdx_(sheet, candidateRow, expectedNo, expectedNpsn, allowAnyOwner) {
+  if (!sheet) return -1;
+  var lastRow = sheet.getLastRow();
+  if (lastRow < 2) return -1;
+  var expNoStr = text_(expectedNo);
+  var expNpsnStr = text_(expectedNpsn).replace(/^'+/, '');
+
+  // Jalur cepat O(1): cek kandidat baris jika masih tepat
+  var cRow = Number(candidateRow);
+  if (!isNaN(cRow) && cRow >= 2 && cRow <= lastRow) {
+    var quickRef = sheet.getRange(cRow, 1, 1, 2).getDisplayValues()[0];
+    var qNo = text_(quickRef[0]);
+    var qNpsn = text_(quickRef[1]).replace(/^'+/, '');
+    if ((!expNoStr || qNo === expNoStr) && (allowAnyOwner || !expNpsnStr || qNpsn === expNpsnStr)) {
+      return cRow;
+    }
+  }
+
+  // Jalur auto-healing: pindai kolom NO & NPSN secara batch jika baris sempat bergeser
+  if (!expNoStr) return -1;
+  var keyCols = sheet.getRange(2, 1, lastRow - 1, 2).getDisplayValues();
+  for (var i = keyCols.length - 1; i >= 0; i--) {
+    var rNo = text_(keyCols[i][0]);
+    var rNpsn = text_(keyCols[i][1]).replace(/^'+/, '');
+    if (rNo === expNoStr && (allowAnyOwner || !expNpsnStr || rNpsn === expNpsnStr)) {
+      return i + 2;
+    }
+  }
+  return -1;
+}
+
 function simpanDataRekap(formData, sessionToken) {
   var lock = LockService.getScriptLock();
   try {
@@ -1968,15 +2047,18 @@ function simpanDataRekap(formData, sessionToken) {
     var sheet = getSheet_('GOOGLE FORM REKAP PAJAK');
     if (!sheet) throw new Error('Tab GOOGLE FORM REKAP PAJAK tidak ditemukan.');
 
-    if (isEdit && editRow > sheet.getLastRow()) {
-      throw new Error('Baris transaksi yang diedit tidak ditemukan.');
-    }
-
-    if (isEdit && formData.expectedRecordNo) {
-      var curRecordNo = parseSheetAmount_(sheet.getRange(editRow, COL_REKAP.NO + 1).getDisplayValue());
-      if (curRecordNo !== Number(formData.expectedRecordNo)) {
-        throw new Error('Konflik data: Transaksi telah diubah oleh operator lain. Silakan muat ulang halaman.');
+    if (isEdit) {
+      var healedEditRow = resolveRekapRowIdx_(
+        sheet,
+        editRow,
+        formData.expectedRecordNo,
+        account.role === 'ADMIN' ? npsn : account.npsn,
+        account.role === 'ADMIN'
+      );
+      if (healedEditRow < 2) {
+        throw new Error('Transaksi yang akan diedit tidak ditemukan atau telah dihapus.');
       }
+      editRow = healedEditRow;
     }
 
     var noVal = isEdit ? parseSheetAmount_(sheet.getRange(editRow, COL_REKAP.NO + 1).getDisplayValue()) : nextSequenceNo_(sheet);
@@ -2038,7 +2120,7 @@ function simpanDataRekap(formData, sessionToken) {
     if (!isEdit && namaRekanan) {
       try {
         var cachedMaster = getChunkedCache_(MASTER_CACHE_KEY);
-        var rekKey = namaRekanan.toLowerCase();
+        var rekKey = namaRekanan.toUpperCase();
         if (cachedMaster && cachedMaster.rekananMap && !cachedMaster.rekananMap[rekKey]) {
           clearMasterDataCache_();
         }
@@ -2849,17 +2931,21 @@ function deleteAdminTransaction(sessionToken, rowIdx, expectedNo, expectedNpsn) 
   try {
     var admin = requireAdminSession_(sessionToken);
     lock.waitLock(10000);
-    var row = Number(rowIdx);
     var sheet = getSheet_('GOOGLE FORM REKAP PAJAK');
-    if (!sheet || row < 2 || row > sheet.getLastRow()) throw new Error('Transaksi tidak ditemukan atau sudah berubah.');
-    var reference = sheet.getRange(row, 1, 1, 3).getDisplayValues()[0];
-    if (text_(reference[0]) !== text_(expectedNo) || text_(reference[1]) !== text_(expectedNpsn)) {
-      throw new Error('Data transaksi telah berubah. Muat ulang daftar sebelum menghapus.');
+    if (!sheet || sheet.getLastRow() < 2) throw new Error('Transaksi tidak ditemukan atau sudah berubah.');
+
+    var healedRow = resolveRekapRowIdx_(sheet, rowIdx, expectedNo, expectedNpsn, false);
+    if (healedRow < 2) {
+      throw new Error('Data transaksi telah berubah atau sudah terhapus. Muat ulang daftar sebelum menghapus.');
     }
-    sheet.deleteRow(row);
+    var reference = sheet.getRange(healedRow, 1, 1, 3).getDisplayValues()[0];
+    var cleanNpsn = text_(reference[1]).replace(/^'+/, '');
+
+    sheet.deleteRow(healedRow);
     SpreadsheetApp.flush();
-    invalidateTaxCaches_([text_(reference[1])], false);
-    logAdminAction_(admin.username, 'HAPUS_TRANSAKSI', 'Baris ' + row + ', NO ' + reference[0] + ', NPSN ' + reference[1]);
+    // Bump versi cache global (true) karena penghapusan baris menggeser rowIdx seluruh baris di bawahnya
+    invalidateTaxCaches_([cleanNpsn], true);
+    logAdminAction_(admin.username, 'HAPUS_TRANSAKSI', 'Baris ' + healedRow + ', NO ' + reference[0] + ', NPSN ' + cleanNpsn);
     return { status: 'success' };
   } catch (err) {
     return { status: 'error', message: err.message || String(err) };
@@ -2871,7 +2957,7 @@ function deleteAdminTransaction(sessionToken, rowIdx, expectedNo, expectedNpsn) 
 /**
  * Hak Hapus Terbatas untuk Operator Sekolah / Unit Dinas:
  * Hanya mengizinkan hapus transaksi milik sendiri yang BELUM ber-NTPN (atau jalur SIPLah/E-Katalog),
- * dengan verifikasi kunci ganda (rowIdx + NO + NPSN) dan pencatatan wajib ke Log Admin.
+ * dilengkapi auto-healing row lookup (NO + NPSN) dan pencatatan wajib ke Log Admin.
  */
 function deleteOperatorTransaction(sessionToken, rowIdx, expectedNo) {
   var lock = LockService.getScriptLock();
@@ -2880,27 +2966,29 @@ function deleteOperatorTransaction(sessionToken, rowIdx, expectedNo) {
     if (!account) throw new Error('Sesi tidak valid atau telah berakhir. Silakan login kembali.');
     lock.waitLock(10000);
 
-    var row = Number(rowIdx);
     var sheet = getSheet_('GOOGLE FORM REKAP PAJAK');
-    if (!sheet || row < 2 || row > sheet.getLastRow()) {
+    if (!sheet || sheet.getLastRow() < 2) {
       throw new Error('Transaksi tidak ditemukan atau sudah berubah. Silakan muat ulang riwayat.');
     }
 
-    var fullRow = sheet.getRange(row, 1, 1, REKAP_COLS).getDisplayValues()[0];
-    var actualNo = text_(fullRow[COL_REKAP.NO]);
-    var actualNpsn = text_(fullRow[COL_REKAP.NPSN]).replace(/^'+/, '');
-    if (actualNo !== text_(expectedNo) || actualNpsn !== account.npsn) {
-      throw new Error('Verifikasi gagal: Transaksi bukan milik unit Anda atau posisi data telah berubah. Muat ulang halaman.');
+    var healedRow = resolveRekapRowIdx_(sheet, rowIdx, expectedNo, account.npsn, false);
+    if (healedRow < 2) {
+      throw new Error('Verifikasi gagal: Transaksi bukan milik unit Anda atau sudah terhapus. Muat ulang halaman.');
     }
 
-    var parsed = buildTransaction_(fullRow, row);
+    var fullRow = sheet.getRange(healedRow, 1, 1, REKAP_COLS).getDisplayValues()[0];
+    var actualNo = text_(fullRow[COL_REKAP.NO]);
+    var actualNpsn = text_(fullRow[COL_REKAP.NPSN]).replace(/^'+/, '');
+
+    var parsed = buildTransaction_(fullRow, healedRow);
     if (parsed.ntpn && !parsed.isSiplah) {
       throw new Error('Transaksi yang sudah ber-NTPN (' + parsed.ntpn + ') tidak dapat dihapus oleh operator. Silakan edit atau hubungi Admin Dinas.');
     }
 
-    sheet.deleteRow(row);
+    sheet.deleteRow(healedRow);
     SpreadsheetApp.flush();
-    invalidateTaxCaches_([account.npsn], false);
+    // Bump versi cache global (true) agar rowIdx sekolah lain di bawah baris ini ikut segar
+    invalidateTaxCaches_([account.npsn], true);
     logAdminAction_(
       account.username,
       'OPERATOR_HAPUS_TRANSAKSI',
@@ -2916,8 +3004,8 @@ function deleteOperatorTransaction(sessionToken, rowIdx, expectedNo) {
 
 /**
  * Hapus Massal Transaksi Tidak Sesuai untuk Admin di Rekap Transaksi:
- * Menghapus dari baris bawah ke atas (descending rowIdx) agar indeks baris tidak bergeser,
- * memverifikasi NO & NPSN tiap baris, mencatat ke Log Admin, dan menginvalidasi cache.
+ * Memetakan baris aktual secara batch di memori (tahan pergeseran rowIdx),
+ * menghapus dari baris terbawah ke atas (descending), mencatat ke Log Admin, & bump cache global.
  */
 function deleteAdminTransactionsBatch(sessionToken, targets) {
   var lock = LockService.getScriptLock();
@@ -2926,51 +3014,72 @@ function deleteAdminTransactionsBatch(sessionToken, targets) {
     if (!targets || !targets.length) throw new Error('Tidak ada transaksi yang dipilih untuk dihapus.');
     if (targets.length > 100) throw new Error('Maksimal 100 transaksi dalam sekali penghapusan massal.');
 
-    // Deduplikasi & urutkan dari baris terbawah (rowIdx terbesar) ke atas
-    var seenRow = {};
-    var cleanTargets = [];
-    for (var i = 0; i < targets.length; i++) {
-      var t = targets[i] || {};
-      var rIdx = Number(t.rowIdx);
-      if (isNaN(rIdx) || rIdx < 2 || seenRow[rIdx]) continue;
-      seenRow[rIdx] = true;
-      cleanTargets.push({ rowIdx: rIdx, no: text_(t.no), npsn: text_(t.npsn) });
-    }
-    if (!cleanTargets.length) throw new Error('Daftar transaksi yang dipilih tidak valid.');
-    cleanTargets.sort(function(a, b) { return b.rowIdx - a.rowIdx; });
-
     lock.waitLock(15000);
     var sheet = getSheet_('GOOGLE FORM REKAP PAJAK');
-    if (!sheet) throw new Error('Tab GOOGLE FORM REKAP PAJAK tidak ditemukan.');
+    if (!sheet || sheet.getLastRow() < 2) throw new Error('Tab GOOGLE FORM REKAP PAJAK kosong atau tidak ditemukan.');
+
+    var totalDataRows = sheet.getLastRow() - 1;
+    var keyCols = sheet.getRange(2, 1, totalDataRows, 2).getDisplayValues();
+    var mapByNoNpsn = {};
+    for (var r = 0; r < keyCols.length; r++) {
+      var kNo = text_(keyCols[r][0]);
+      var kNpsn = text_(keyCols[r][1]).replace(/^'+/, '');
+      if (kNo) mapByNoNpsn[kNo + '_' + kNpsn] = r + 2;
+    }
+
+    var resolvedRowsMap = {};
+    var toDelete = [];
+    var skippedCount = 0;
+    var seenInputKey = {};
+
+    for (var i = 0; i < targets.length; i++) {
+      var t = targets[i] || {};
+      var tNo = text_(t.no);
+      var tNpsn = text_(t.npsn).replace(/^'+/, '');
+      var candRow = Number(t.rowIdx);
+      var dedupKey = (isNaN(candRow) ? '' : candRow) + '|' + tNo + '|' + tNpsn;
+      if (seenInputKey[dedupKey]) continue;
+      seenInputKey[dedupKey] = true;
+
+      var matchedRow = -1;
+      if (!isNaN(candRow) && candRow >= 2 && candRow <= totalDataRows + 1) {
+        var idx = candRow - 2;
+        if (text_(keyCols[idx][0]) === tNo && text_(keyCols[idx][1]).replace(/^'+/, '') === tNpsn) {
+          matchedRow = candRow;
+        }
+      }
+      if (matchedRow === -1 && tNo) {
+        var mKey = tNo + '_' + tNpsn;
+        if (mapByNoNpsn[mKey] !== undefined) matchedRow = mapByNoNpsn[mKey];
+      }
+
+      if (matchedRow < 2) {
+        skippedCount++;
+        continue;
+      }
+      if (resolvedRowsMap[matchedRow]) continue;
+      resolvedRowsMap[matchedRow] = true;
+      toDelete.push({ row: matchedRow, no: tNo, npsn: tNpsn });
+    }
+
+    // Urutkan dari baris terbawah ke atas agar penghapusan tidak menggeser target berikutnya
+    toDelete.sort(function(a, b) { return b.row - a.row; });
 
     var deletedCount = 0;
-    var skippedCount = 0;
     var deletedNos = [];
     var affectedNpsns = [];
 
-    for (var k = 0; k < cleanTargets.length; k++) {
-      var item = cleanTargets[k];
-      var curLast = sheet.getLastRow();
-      if (item.rowIdx < 2 || item.rowIdx > curLast) {
-        skippedCount++;
-        continue;
-      }
-      var ref = sheet.getRange(item.rowIdx, 1, 1, 3).getDisplayValues()[0];
-      var refNo = text_(ref[0]);
-      var refNpsn = text_(ref[1]).replace(/^'+/, '');
-      if (refNo !== item.no || refNpsn !== item.npsn) {
-        skippedCount++;
-        continue;
-      }
-      sheet.deleteRow(item.rowIdx);
+    for (var k = 0; k < toDelete.length; k++) {
+      var item = toDelete[k];
+      sheet.deleteRow(item.row);
       deletedCount++;
-      deletedNos.push('#' + refNo + '(' + refNpsn + ')');
-      affectedNpsns.push(refNpsn);
+      deletedNos.push('#' + item.no + '(' + item.npsn + ')');
+      affectedNpsns.push(item.npsn);
     }
 
     if (deletedCount > 0) {
       SpreadsheetApp.flush();
-      invalidateTaxCaches_(affectedNpsns, false);
+      invalidateTaxCaches_(affectedNpsns, true);
       logAdminAction_(
         admin.username,
         'HAPUS_MASSAL_TRANSAKSI',

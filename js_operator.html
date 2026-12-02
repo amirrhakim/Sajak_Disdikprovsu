@@ -387,6 +387,10 @@
         ['p_uraianKegiatan', 'p_namaPerusahaan', 'p_alamatPerusahaan', 'p_npwpPerusahaan', 'p_bppTanggal', 'p_nilaiBelanja',
             'p_nilaiPajakSetor', 'p_jenisPajakRincian', 'p_tanggalBilling', 'p_noBilling', 'p_noFaktur', 'p_noBupot', 'p_ntpn', 'p_tanggalSetor', 'p_ket', 'p_linkBukti', 'p_noArkas', 'p_noInvoiceSiplah']
             .forEach(function (id) { if ($(id)) $(id).value = ''; });
+        if ($('p_bppTanggal')) {
+            var nowLocal = new Date(Date.now() - new Date().getTimezoneOffset() * 60000);
+            $('p_bppTanggal').value = nowLocal.toISOString().slice(0, 10);
+        }
         ['p_jenisPengadaan', 'p_bppJenisPajak', 'p_sumberDana'].forEach(function (id) { if ($(id)) $(id).selectedIndex = 0; });
         if ($('p_jalurBelanja')) {
             $('p_jalurBelanja').value = 'NON_SIPLAH';
@@ -762,12 +766,23 @@
             ? 'BULAN ' + bulanNames[bulanFilter].toUpperCase() + ' ' + (tahunFilter || '2026')
             : (tahunFilter ? 'TAHUN ' + tahunFilter : 'SEMUA PERIODE');
 
-        showSimpleModal('Menyiapkan Laporan BPP...', 'Sedang mengambil seluruh transaksi untuk periode ' + periodeTitle + '. Mohon tunggu...');
+        // Buka tab cetak secara sinkron tepat pada klik pengguna agar tidak diblokir pop-up blocker browser modern
+        var printWin = window.open('', '_blank');
+        if (!printWin) {
+            showToast('Pop-up diblokir browser. Izinkan pop-up pada situs ini untuk mencetak BPP Bulanan.', 'warning');
+            return;
+        }
+        printWin.document.write(
+            '<!DOCTYPE html><html><head><title>Menyiapkan BPP Bulanan...</title></head>' +
+            '<body style="font-family:Arial,sans-serif;display:flex;align-items:center;justify-content:center;height:90vh;color:#065f46;margin:0;">' +
+            '<div style="text-align:center;"><div style="font-size:16px;font-weight:bold;margin-bottom:6px;">Menyiapkan Dokumen BPP — ' + escapeHtml(periodeTitle) + '</div>' +
+            '<div style="font-size:12px;color:#64748b;">Sedang memuat transaksi dari database SAJAK, mohon tunggu sebentar...</div></div></body></html>'
+        );
 
         // Batas 5.000 baris selaras dengan ekspor Excel agar seluruh transaksi 1 tahun tercakup
         callGasServer_('getRiwayatPajakByNpsn', [String(sessionData.operator.npsn), 1, 5000, '', '', String(sessionData.sessionToken)], function (res) {
-            closeModalSuccess();
             if (!res || res.status === 'error') {
+                try { printWin.close(); } catch (e) {}
                 showToast(res && res.message ? res.message : 'Gagal mengambil data BPP.', 'error');
                 return;
             }
@@ -785,24 +800,26 @@
             }
 
             if (filtered.length === 0) {
+                try { printWin.close(); } catch (e) {}
                 showToast('Tidak ada transaksi pajak pada periode ' + periodeTitle + '. Pastikan tanggal BPP sesuai.', 'warning');
                 return;
             }
 
-            renderPrintBppDocument(filtered, periodeTitle, profil);
+            renderPrintBppDocument(filtered, periodeTitle, profil, printWin);
         }, function (err) {
-            closeModalSuccess();
+            try { printWin.close(); } catch (e) {}
             showToast('Gagal mengambil data BPP: ' + (err && err.message ? err.message : String(err)), 'error');
         });
     }
 
-    function renderPrintBppDocument(items, periodeTitle, p) {
+    function renderPrintBppDocument(items, periodeTitle, p, existingWin) {
         var unit = isUnit();
-        var w = window.open('', '_blank');
+        var w = existingWin || window.open('', '_blank');
         if (!w) {
             showToast('Pop-up diblokir browser. Izinkan pop-up untuk mencetak BPP Bulanan.', 'warning');
             return;
         }
+        w.document.open();
 
         var totalBelanja = 0, totalPajak = 0, totalLunasNtpn = 0;
         var rowsHtml = '';
@@ -1471,7 +1488,12 @@
             var rincianPajak = 'Belanja di bawah batasan pungutan pajak';
             var estimasiPajak = 0;
 
-            if (uraianLower.indexOf('makan') >= 0 || uraianLower.indexOf('minum') >= 0 || uraianLower.indexOf('snack') >= 0 || uraianLower.indexOf('konsumsi') >= 0) {
+            if (isSiplah) {
+                // PMK 58/2022: Seluruh pajak transaksi SIPLah dipungut otomatis oleh mitra marketplace -> Setor Bendahara = Rp 0
+                bppPajak = 'PPN';
+                rincianPajak = 'PPN & PPh 22 SIPLah (Dipungut PPMSE Mitra - Setor Bendahara Rp 0)';
+                estimasiPajak = 0;
+            } else if (uraianLower.indexOf('makan') >= 0 || uraianLower.indexOf('minum') >= 0 || uraianLower.indexOf('snack') >= 0 || uraianLower.indexOf('konsumsi') >= 0) {
                 bppPajak = 'PPh Pasal 23';
                 rincianPajak = 'PPh 23 - Jasa Katering / Makanan';
                 estimasiPajak = Math.round(belanja * 0.02);
@@ -1488,11 +1510,7 @@
                 rincianPajak = 'PPh 23 - Jasa Perawatan / Pemeliharaan / Perbaikan';
                 estimasiPajak = Math.round(belanja * 0.02);
             } else {
-                if (isSiplah) {
-                    bppPajak = 'PPN';
-                    rincianPajak = 'PPN - Belanja SIPLah (Dipungut PPMSE Mitra)';
-                    estimasiPajak = Math.round((11 / 111) * belanja);
-                } else if (belanja > 2000000) {
+                if (belanja > 2000000) {
                     bppPajak = 'PPN';
                     rincianPajak = 'PPN - Pembelian Barang / Bahan Belanja Modal';
                     estimasiPajak = Math.round((11 / 111) * belanja);
@@ -1523,7 +1541,7 @@
                 isSiplah: isSiplah,
                 jalurBelanja: isSiplah ? 'SIPLAH' : 'NON_SIPLAH',
                 jenisPengadaan: isSiplah ? 'E-Marketplace / SIPLah' : 'Pengadaan Langsung',
-                sumberDana: 'BOS Reguler'
+                sumberDana: 'BOSP Reguler'
             });
         }
 
@@ -1589,6 +1607,11 @@
         if (!it) return;
         it.bppJenisPajak = newTax;
         it.jenisPajakRincian = newTax;
+        if (it.isSiplah) {
+            it.nilaiPajakSetor = 0;
+            renderArkasPreviewTable();
+            return;
+        }
         if (newTax === 'PPN') {
             it.nilaiPajakSetor = Math.round((11 / 111) * it.nilaiBelanja);
         } else if (newTax === 'PPh Pasal 22' || newTax === 'PPh 22') {
@@ -1660,7 +1683,7 @@
                 noBupot: it.isSiplah ? '-' : '',
                 ntpn: it.isSiplah ? 'SIPLAH' : '',
                 tanggalSetor: it.isSiplah ? it.bppTanggal : '',
-                sumberDana: it.sumberDana || 'BOS Reguler',
+                sumberDana: it.sumberDana || 'BOSP Reguler',
                 ket: 'Import Cepat BKU ARKAS: ' + (it.noArkas || '-'),
                 noArkas: it.noArkas || '',
                 noInvoiceSiplah: it.noInvoiceSiplah || '',
