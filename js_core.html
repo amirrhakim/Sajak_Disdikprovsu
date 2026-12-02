@@ -63,42 +63,78 @@
     }
 
     /**
-     * Wrapper aman pemanggilan Google Apps Script agar pratinjau lokal / Gemini Canvas
-     * tidak memicu ReferenceError ketika objek `google` tidak tersedia.
+     * Wrapper Dual-Transport pemanggilan backend SAJAK:
+     * 1. Mode Google Apps Script -> memakai google.script.run secara native.
+     * 2. Mode Cloudflare Pages / Eksternal -> memakai fetch() POST ke /api (Edge Proxy)
+     *    atau window.SAJAK_GAS_API_URL (direct GAS Web App URL).
      */
     function callGasServer_(methodName, args, onSuccess, onFailure) {
+        function handleFail_(err) {
+            if (typeof onFailure === 'function') {
+                onFailure(err);
+            } else {
+                showToast('Gagal terhubung ke server: ' + (err && err.message ? err.message : String(err)), 'error');
+            }
+        }
+
         if (typeof google !== 'undefined' && google.script && google.script.run) {
             try {
                 var runner = google.script.run
                     .withSuccessHandler(function (res) {
                         if (typeof onSuccess === 'function') onSuccess(res);
                     })
-                    .withFailureHandler(function (err) {
-                        if (typeof onFailure === 'function') {
-                            onFailure(err);
-                        } else {
-                            showToast('Gagal terhubung ke server: ' + (err && err.message ? err.message : String(err)), 'error');
-                        }
-                    });
+                    .withFailureHandler(handleFail_);
                 if (typeof runner[methodName] !== 'function') {
-                    var nfErr = new Error('Fungsi server "' + methodName + '" tidak ditemukan.');
-                    if (typeof onFailure === 'function') onFailure(nfErr);
-                    else showToast(nfErr.message, 'error');
+                    handleFail_(new Error('Fungsi server "' + methodName + '" tidak ditemukan.'));
                     return;
                 }
                 runner[methodName].apply(runner, args || []);
             } catch (ex) {
-                if (typeof onFailure === 'function') onFailure(ex);
-                else showToast('Terjadi kesalahan pemanggilan server: ' + ex.message, 'error');
+                handleFail_(ex);
             }
-        } else {
-            var previewErr = new Error('Mode Pratinjau Offline: Jalankan melalui Web App Google Apps Script untuk terhubung ke database.');
-            if (typeof onFailure === 'function') {
-                onFailure(previewErr);
-            } else {
-                showToast(previewErr.message, 'warning');
-            }
+            return;
         }
+
+        // Mode Web Eksternal (Cloudflare Pages / Custom Domain)
+        var directGasUrl = (typeof window !== 'undefined' && window.SAJAK_GAS_API_URL) ? String(window.SAJAK_GAS_API_URL).trim() : '';
+        var isHttpOrigin = (typeof window !== 'undefined' && window.location && /^https?:$/i.test(window.location.protocol));
+
+        if (!directGasUrl && !isHttpOrigin) {
+            handleFail_(new Error('Mode Pratinjau Offline: Jalankan melalui Web App Google Apps Script atau Cloudflare Pages untuk terhubung ke database.'));
+            return;
+        }
+
+        var endpoint = directGasUrl || '/api';
+        var fetchOpts = {
+            method: 'POST',
+            headers: {
+                'Content-Type': directGasUrl ? 'text/plain;charset=utf-8' : 'application/json'
+            },
+            body: JSON.stringify({ methodName: methodName, args: args || [] }),
+            redirect: 'follow'
+        };
+
+        fetch(endpoint, fetchOpts)
+            .then(function (resp) {
+                return resp.text().then(function (rawText) {
+                    var parsed = null;
+                    try {
+                        parsed = JSON.parse(rawText);
+                    } catch (parseErr) {
+                        throw new Error('Respons server tidak valid (HTTP ' + resp.status + '). Pastikan Web App GAS sudah di-deploy dengan akses Anyone.');
+                    }
+                    if (!resp.ok && parsed && parsed.message) {
+                        throw new Error(parsed.message);
+                    }
+                    return parsed;
+                });
+            })
+            .then(function (data) {
+                if (typeof onSuccess === 'function') onSuccess(data);
+            })
+            .catch(function (err) {
+                handleFail_(err);
+            });
     }
 
     /* ===================== TOAST & DIALOG HTML KUSTOM ===================== */

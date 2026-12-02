@@ -681,6 +681,68 @@ function include(filename) {
   return HtmlService.createHtmlOutputFromFile(filename).getContent();
 }
 
+/**
+ * Helper respons JSON murni untuk endpoint API eksternal (Cloudflare Pages / Fetch)
+ */
+function jsonOutput_(payload) {
+  return ContentService
+    .createTextOutput(JSON.stringify(payload))
+    .setMimeType(ContentService.MimeType.JSON);
+}
+
+/**
+ * Gerbang API HTTP POST untuk mode Dual-Transport (Cloudflare Pages Edge Proxy / External Fetch).
+ * Hanya mengizinkan 25 fungsi layanan publik resmi pada whitelist agar fungsi internal tetap terlindungi.
+ */
+function doPost(e) {
+  try {
+    if (!e || !e.postData || !e.postData.contents) {
+      return jsonOutput_({ status: 'error', message: 'Payload request API kosong.' });
+    }
+
+    var req = JSON.parse(e.postData.contents);
+    var methodName = req && req.methodName ? String(req.methodName).trim() : '';
+    var args = (req && Object.prototype.toString.call(req.args) === '[object Array]') ? req.args : [];
+
+    var apiMap = {
+      loginOperator: loginOperator,
+      logoutSession: logoutSession,
+      changeOwnPassword: changeOwnPassword,
+      getMasterData: getMasterData,
+      getProfilSekolahByNpsn: getProfilSekolahByNpsn,
+      simpanProfilSekolah: simpanProfilSekolah,
+      simpanProfilUnitDinas: simpanProfilUnitDinas,
+      simpanDataRekap: simpanDataRekap,
+      simpanBatchDataRekap: simpanBatchDataRekap,
+      getRiwayatPajakByNpsn: getRiwayatPajakByNpsn,
+      updateBatchNtpn: updateBatchNtpn,
+      deleteOperatorTransaction: deleteOperatorTransaction,
+      getCabdisSchoolMonitoring: getCabdisSchoolMonitoring,
+      getAdminOverview: getAdminOverview,
+      getAdminSchools: getAdminSchools,
+      getAdminTransactions: getAdminTransactions,
+      exportAdminTransactions: exportAdminTransactions,
+      exportPaketRekonsiliasiExcel: exportPaketRekonsiliasiExcel,
+      deleteAdminTransaction: deleteAdminTransaction,
+      deleteAdminTransactionsBatch: deleteAdminTransactionsBatch,
+      getAdminAccounts: getAdminAccounts,
+      manageAdminOperator: manageAdminOperator,
+      generateAdminOperatorAccounts: generateAdminOperatorAccounts,
+      archivePriorYearTransactions: archivePriorYearTransactions,
+      getArchiveSheetsList: getArchiveSheetsList
+    };
+
+    if (!methodName || !Object.prototype.hasOwnProperty.call(apiMap, methodName) || typeof apiMap[methodName] !== 'function') {
+      return jsonOutput_({ status: 'error', message: 'Akses API ditolak: fungsi "' + methodName + '" tidak diizinkan.' });
+    }
+
+    var result = apiMap[methodName].apply(null, args);
+    return jsonOutput_(result);
+  } catch (err) {
+    return jsonOutput_({ status: 'error', message: err && err.message ? err.message : String(err) });
+  }
+}
+
 /* ===================== HELPER UMUM & VALIDASI ===================== */
 
 function formatDateTime_(value) {
