@@ -239,9 +239,10 @@ ZONA BAWAH: MASTER CONTEXT & LOGIKA SISTEM TERKINI (LIVING CONTEXT)
   - Menambahkan `jsonOutput_()` dan `doPost(e)` dengan **whitelist ketat 25 fungsi API resmi** sehingga aplikasi dapat diakses dari frontend eksternal (Cloudflare Pages) sambil tetap mempertahankan mode Web App GAS (`doGet` & `include`) 100% utuh.
 * **Frontend Dual-Transport (`js_core.html`):**
   - `callGasServer_()` otomatis mendeteksi lingkungan runtime: memakai `google.script.run` di Google Apps Script, dan otomatis beralih ke `fetch('/api')` (Edge Proxy same-origin) atau `window.SAJAK_GAS_API_URL` di Cloudflare Pages.
-* **Cloudflare Pages Edge Proxy (`functions/api.js`) & Static Build (`build_cloudflare.js` ➡️ `dist/index.html`):**
-  - `functions/api.js` meneruskan request POST dari browser ke `context.env.GAS_API_URL` secara aman di sisi server Cloudflare (URL GAS tidak bocor ke browser & bebas masalah CORS/redirect).
-  - `build_cloudflare.js` merakit `index.html` + 5 berkas include menjadi `dist/index.html` statis murni tanpa sisa scriptlet `<?!= include(...) ?>`.
+* **Cloudflare Pages Edge Proxy (`functions/api.js`), Workers with Static Assets (`wrangler.jsonc`, `worker.js`), & Static Build (`build_cloudflare.js` ➡️ `dist/index.html`):**
+  - `wrangler.jsonc` & `worker.js`: Konfigurasi resmi Cloudflare Workers with Static Assets (`assets.directory: "./dist"`, observability logs & traces aktif, serta proxy `POST /api` ke rahasia `env.GAS_API_URL`) agar kompatibel penuh dengan alur `Build command: node build_cloudflare.js` + `Deploy command: npx wrangler deploy`.
+  - `functions/api.js`: Edge Proxy untuk kompatibilitas Cloudflare Pages klasik.
+  - `build_cloudflare.js`: Merakit `index.html` + 5 berkas include menjadi `dist/index.html` statis murni tanpa sisa scriptlet `<?!= include(...) ?>`.
 
 
 

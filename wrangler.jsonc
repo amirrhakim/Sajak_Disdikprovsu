@@ -1,0 +1,17 @@
+{
+  // Konfigurasi Cloudflare Workers with Static Assets untuk SAJAK
+  // Catatan: pastikan "name" sesuai dengan nama Worker di Cloudflare Dashboard Anda
+  "name": "sajak-disdikprovsu",
+  "main": "worker.js",
+  "compatibility_date": "2026-12-03",
+  "assets": {
+    "directory": "./dist",
+    "binding": "ASSETS"
+  },
+  "observability": {
+    "enabled": true,
+    "traces": {
+      "enabled": true
+    }
+  }
+}
