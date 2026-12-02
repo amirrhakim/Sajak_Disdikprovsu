@@ -1,6 +1,6 @@
 {
   // Konfigurasi Cloudflare Workers with Static Assets untuk SAJAK
-  "name": "sajak-disdiksu",
+  "name": "sajak-disdik",
   "main": "worker.js",
   "compatibility_date": "2026-12-02",
   "keep_vars": true,
