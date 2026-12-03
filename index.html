@@ -373,7 +373,7 @@
                   class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:ring-2 focus:ring-emerald-500 text-sm"></textarea>
               </div>
               <div>
-                <label class="block text-xs font-semibold uppercase tracking-wider text-slate-600 mb-1">NPWP Perusahaan
+                <label id="lblNpwpPerusahaan" class="block text-xs font-semibold uppercase tracking-wider text-slate-600 mb-1">NPWP Perusahaan
                   / Penerima (15/16 Digit) *</label>
                 <input type="text" id="p_npwpPerusahaan" required inputmode="numeric"
                   placeholder="Contoh: 0123456789012345"
@@ -654,7 +654,7 @@
                 class="px-3 py-2 rounded-xl border border-slate-300 text-xs sm:text-sm bg-white focus:ring-2 focus:ring-emerald-500">
                 <option value="">Semua Jenis Pajak</option>
               </select>
-              <select id="filterBulanBpp"
+              <select id="filterBulanBpp" onchange="loadRiwayatServer(1, false)"
                 class="px-3 py-2 rounded-xl border border-slate-300 text-xs sm:text-sm bg-white focus:ring-2 focus:ring-emerald-500">
                 <option value="">Semua Bulan</option>
                 <option value="01">Januari</option>
@@ -670,7 +670,7 @@
                 <option value="11">November</option>
                 <option value="12">Desember</option>
               </select>
-              <select id="filterTahunBpp"
+              <select id="filterTahunBpp" onchange="loadRiwayatServer(1, false)"
                 class="px-3 py-2 rounded-xl border border-slate-300 text-xs sm:text-sm bg-white focus:ring-2 focus:ring-emerald-500">
                 <option value="">Semua Tahun</option>
                 <option value="2025">2025</option>
@@ -730,8 +730,21 @@
           </div>
 
           <div
-            class="px-4 py-3 bg-slate-50 border-t border-slate-100 flex items-center justify-between text-xs text-slate-600">
-            <span id="pageInfoRiwayat">Menampilkan 0 data</span>
+            class="px-4 py-3 bg-slate-50 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-600">
+            <div class="flex flex-wrap items-center gap-2.5">
+              <span id="pageInfoRiwayat">Menampilkan 0 data</span>
+              <label class="inline-flex items-center gap-1.5 text-slate-500">
+                <span>Tampilkan:</span>
+                <select id="riwayatPageSize" onchange="loadRiwayatServer(1, false)"
+                  class="px-2 py-1 rounded-lg border border-slate-300 bg-white text-slate-700 font-semibold text-xs focus:ring-2 focus:ring-emerald-500 cursor-pointer">
+                  <option value="10" selected>10 baris</option>
+                  <option value="25">25 baris</option>
+                  <option value="50">50 baris</option>
+                  <option value="100">100 baris</option>
+                  <option value="-1">Semua</option>
+                </select>
+              </label>
+            </div>
             <div class="flex space-x-1.5">
               <button type="button" id="btnPrevPage" onclick="changeRiwayatPage(-1)"
                 class="px-3 py-1.5 rounded-lg border border-slate-300 bg-white hover:bg-slate-100 disabled:opacity-40 font-semibold cursor-pointer">Sebelumnya</button>
@@ -904,8 +917,26 @@
           </div>
 
           <div
-            class="px-4 py-3 bg-slate-50 border-t border-slate-100 flex items-center justify-between text-xs text-slate-600">
-            <span id="pageInfoCabdis">Menampilkan 0 sekolah</span>
+            class="px-4 py-3 bg-slate-50 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-600">
+            <div class="flex flex-wrap items-center gap-2.5">
+              <span id="pageInfoCabdis">Menampilkan 0 sekolah</span>
+              <label class="inline-flex items-center gap-1.5 text-slate-500">
+                <span>Tampilkan:</span>
+                <select id="cabdisPageSize" onchange="onCabdisPageSizeChange(this.value)"
+                  class="px-2 py-1 rounded-lg border border-slate-300 bg-white text-slate-700 font-semibold text-xs focus:ring-2 focus:ring-emerald-500 cursor-pointer">
+                  <option value="25">25 baris</option>
+                  <option value="50">50 baris</option>
+                  <option value="100">100 baris</option>
+                  <option value="-1" selected>Semua</option>
+                </select>
+              </label>
+            </div>
+            <div id="cabdisPaginationBtns" class="hidden flex space-x-1.5">
+              <button type="button" id="btnCabdisPrev" onclick="changeCabdisPage(-1)"
+                class="px-3 py-1.5 rounded-lg border border-slate-300 bg-white hover:bg-slate-100 disabled:opacity-40 font-semibold cursor-pointer">Sebelumnya</button>
+              <button type="button" id="btnCabdisNext" onclick="changeCabdisPage(1)"
+                class="px-3 py-1.5 rounded-lg border border-slate-300 bg-white hover:bg-slate-100 disabled:opacity-40 font-semibold cursor-pointer">Berikutnya</button>
+            </div>
           </div>
         </div>
       </div>
@@ -1239,13 +1270,26 @@
           </table>
         </div>
 
-        <div class="flex items-center justify-between">
-          <span id="adminTxPageInfo" class="text-xs text-slate-500 font-medium">Halaman 1</span>
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div class="flex flex-wrap items-center gap-2.5 text-xs">
+            <span id="adminTxPageInfo" class="text-slate-500 font-medium">Halaman 1</span>
+            <label class="inline-flex items-center gap-1.5 text-slate-500">
+              <span>Tampilkan:</span>
+              <select id="adminTxPageSize" onchange="onAdminTxPageSizeChange(this.value)"
+                class="px-2 py-1 rounded-lg border border-slate-300 bg-white text-slate-700 font-semibold text-xs focus:ring-2 focus:ring-emerald-500 cursor-pointer">
+                <option value="20" selected>20 baris</option>
+                <option value="50">50 baris</option>
+                <option value="100">100 baris</option>
+                <option value="250">250 baris</option>
+                <option value="-1">Semua</option>
+              </select>
+            </label>
+          </div>
           <div class="space-x-2">
             <button type="button" onclick="changeAdminTxPage(-1)" id="adminTxPrev"
-              class="px-3.5 py-1.5 border border-slate-300 rounded-lg text-xs font-medium hover:bg-slate-50 disabled:opacity-40 disabled:cursor-not-allowed">Sebelumnya</button>
+              class="px-3.5 py-1.5 border border-slate-300 rounded-lg text-xs font-medium hover:bg-slate-50 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer">Sebelumnya</button>
             <button type="button" onclick="changeAdminTxPage(1)" id="adminTxNext"
-              class="px-3.5 py-1.5 border border-slate-300 rounded-lg text-xs font-medium hover:bg-slate-50 disabled:opacity-40 disabled:cursor-not-allowed">Berikutnya</button>
+              class="px-3.5 py-1.5 border border-slate-300 rounded-lg text-xs font-medium hover:bg-slate-50 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer">Berikutnya</button>
           </div>
         </div>
 
@@ -1362,12 +1406,25 @@
             </tbody>
           </table>
         </div>
-        <div class="flex items-center justify-between"><span id="adminSchoolPageInfo"
-            class="text-xs text-slate-500">Halaman 1</span>
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div class="flex flex-wrap items-center gap-2.5 text-xs">
+            <span id="adminSchoolPageInfo" class="text-slate-500 font-medium">Halaman 1</span>
+            <label class="inline-flex items-center gap-1.5 text-slate-500">
+              <span>Tampilkan:</span>
+              <select id="adminSchoolPageSize" onchange="loadAdminSchools(true)"
+                class="px-2 py-1 rounded-lg border border-slate-300 bg-white text-slate-700 font-semibold text-xs focus:ring-2 focus:ring-emerald-500 cursor-pointer">
+                <option value="25" selected>25 baris</option>
+                <option value="50">50 baris</option>
+                <option value="100">100 baris</option>
+                <option value="200">200 baris</option>
+                <option value="-1">Semua</option>
+              </select>
+            </label>
+          </div>
           <div class="space-x-2"><button type="button" onclick="changeAdminSchoolPage(-1)" id="adminSchoolPrev"
-              class="px-3 py-2 border rounded-lg text-sm disabled:opacity-40">Sebelumnya</button><button type="button"
+              class="px-3 py-2 border rounded-lg text-sm disabled:opacity-40 cursor-pointer">Sebelumnya</button><button type="button"
               onclick="changeAdminSchoolPage(1)" id="adminSchoolNext"
-              class="px-3 py-2 border rounded-lg text-sm disabled:opacity-40">Berikutnya</button></div>
+              class="px-3 py-2 border rounded-lg text-sm disabled:opacity-40 cursor-pointer">Berikutnya</button></div>
         </div>
       </section>
 
@@ -1422,8 +1479,8 @@
             </table>
           </div>
         </div>
-        <div class="overflow-x-auto bg-white rounded-2xl border border-slate-200 shadow-sm">
-          <table class="w-full min-w-[900px] text-left text-xs">
+        <div class="sajak-table-scroll bg-white rounded-2xl border border-slate-200 shadow-sm">
+          <table class="w-full min-w-[900px] text-left text-xs sajak-sticky-thead sajak-responsive-table">
             <thead class="bg-slate-100 text-slate-600 uppercase">
               <tr>
                 <th class="p-3">Operator / Username</th>
@@ -1440,6 +1497,27 @@
               </tr>
             </tbody>
           </table>
+        </div>
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div class="flex flex-wrap items-center gap-2.5 text-xs">
+            <span id="adminAccountPageInfo" class="text-slate-500 font-medium">Menampilkan 0 akun</span>
+            <label class="inline-flex items-center gap-1.5 text-slate-500">
+              <span>Tampilkan:</span>
+              <select id="adminAccountPageSize" onchange="onAdminAccountPageSizeChange(this.value)"
+                class="px-2 py-1 rounded-lg border border-slate-300 bg-white text-slate-700 font-semibold text-xs focus:ring-2 focus:ring-emerald-500 cursor-pointer">
+                <option value="25">25 baris</option>
+                <option value="50" selected>50 baris</option>
+                <option value="100">100 baris</option>
+                <option value="-1">Semua</option>
+              </select>
+            </label>
+          </div>
+          <div class="space-x-2">
+            <button type="button" onclick="changeAdminAccountPage(-1)" id="adminAccountPrev"
+              class="px-3.5 py-1.5 border border-slate-300 rounded-lg text-xs font-medium hover:bg-slate-50 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer">Sebelumnya</button>
+            <button type="button" onclick="changeAdminAccountPage(1)" id="adminAccountNext"
+              class="px-3.5 py-1.5 border border-slate-300 rounded-lg text-xs font-medium hover:bg-slate-50 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer">Berikutnya</button>
+          </div>
         </div>
       </section>
     </main>

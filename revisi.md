@@ -1,4 +1,4 @@
 # STANDBY
 
-Seluruh rancangan revisi Sprint 11 telah selesai dieksekusi, tervalidasi otomatis (29/29 lulus), dan disinkronkan ke `prd.md`.
-Siap menerima arahan revisi atau pengembangan berikutnya.
+Seluruh 9 perbaikan hasil audit mendalam + kontrol pilihan jumlah baris tampilan pada 5 tabel utama (Sprint 12) telah selesai dieksekusi, tervalidasi (51/51 lulus), dan disinkronkan ke `prd.md`.
+Siap menerima arahan pengembangan berikutnya.

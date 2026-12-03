@@ -112,6 +112,20 @@
     }
 
     /** Menyaring tabel pengawasan sekolah binaan Cabang Dinas secara instan di browser */
+    var cabdisCurrentPage = 1;
+    var cabdisPageSize = -1;
+
+    function onCabdisPageSizeChange(val) {
+        cabdisPageSize = Number(val) === -1 ? -1 : (Number(val) || 25);
+        cabdisCurrentPage = 1;
+        renderCabdisSchoolsTable(cabdisFilteredSchools);
+    }
+
+    function changeCabdisPage(delta) {
+        cabdisCurrentPage += delta;
+        renderCabdisSchoolsTable(cabdisFilteredSchools);
+    }
+
     function filterCabdisSchoolsTable() {
         var q = $('filterSearchCabdis') ? String($('filterSearchCabdis').value || '').toLowerCase().trim() : '';
         var statusFilter = $('filterStatusCabdis') ? String($('filterStatusCabdis').value || '') : '';
@@ -131,22 +145,33 @@
         });
 
         cabdisFilteredSchools = filtered;
+        cabdisCurrentPage = 1;
         renderCabdisSchoolsTable(filtered);
     }
 
-    /** Merender baris tabel sekolah binaan Cabdis */
+    /** Merender baris tabel sekolah binaan Cabdis dengan dukungan pilihan jumlah baris */
     function renderCabdisSchoolsTable(schools) {
         var tbody = $('tbodyCabdisMonitoring');
         if (!tbody) return;
         tbody.innerHTML = '';
 
+        var pgWrap = $('cabdisPaginationBtns');
         if (!schools || schools.length === 0) {
             tbody.innerHTML = '<tr><td colspan="8" class="py-12 text-center text-slate-400 text-xs">Tidak ada data sekolah binaan yang cocok dengan filter.</td></tr>';
             if ($('pageInfoCabdis')) $('pageInfoCabdis').textContent = 'Menampilkan 0 sekolah';
+            if (pgWrap) pgWrap.classList.add('hidden');
             return;
         }
 
-        for (var i = 0; i < schools.length; i++) {
+        var showAll = cabdisPageSize === -1;
+        var pageSize = showAll ? schools.length : Math.max(1, cabdisPageSize);
+        var totalPages = Math.max(1, Math.ceil(schools.length / pageSize));
+        if (cabdisCurrentPage > totalPages) cabdisCurrentPage = totalPages;
+        if (cabdisCurrentPage < 1) cabdisCurrentPage = 1;
+        var startIdx = showAll ? 0 : (cabdisCurrentPage - 1) * pageSize;
+        var sliceEnd = showAll ? schools.length : Math.min(schools.length, startIdx + pageSize);
+
+        for (var i = startIdx; i < sliceEnd; i++) {
             var sc = schools[i];
 
             var profHtml = '';
@@ -216,8 +241,15 @@
         }
 
         if ($('pageInfoCabdis')) {
-            $('pageInfoCabdis').textContent = 'Menampilkan ' + schools.length + ' dari ' + cabdisSchoolsList.length + ' sekolah binaan';
+            $('pageInfoCabdis').textContent = showAll
+                ? ('Menampilkan semua ' + schools.length + ' dari ' + cabdisSchoolsList.length + ' sekolah binaan')
+                : ('Halaman ' + cabdisCurrentPage + ' dari ' + totalPages + ' (' + schools.length + ' dari ' + cabdisSchoolsList.length + ' sekolah)');
         }
+        if (pgWrap) {
+            pgWrap.classList.toggle('hidden', showAll || totalPages <= 1);
+        }
+        if ($('btnCabdisPrev')) $('btnCabdisPrev').disabled = cabdisCurrentPage <= 1;
+        if ($('btnCabdisNext')) $('btnCabdisNext').disabled = cabdisCurrentPage >= totalPages;
     }
 
     /** Mengekspor data monitoring sekolah binaan Cabdis ke Excel (.xls) dengan penutup komentar XML yang valid */
@@ -229,7 +261,7 @@
         }
 
         var cabName = $('cabdisMonitoringTitle').textContent.replace('Pengawasan Sekolah Binaan ', '').trim() || 'CABDIS';
-        var dateStr = new Date().toISOString().slice(0, 10);
+        var dateStr = getTodayLocalIso_();
 
         var html = '<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:x="urn:schemas-microsoft-com:office:excel" xmlns="http://www.w3.org/TR/REC-html40">' +
             '<head><meta charset="utf-8">' +
@@ -464,7 +496,7 @@
             var pctColor = c.totalTx === 0 ? 'text-slate-400' : (pct >= 90 ? 'text-emerald-700' : (pct >= 60 ? 'text-amber-700' : 'text-rose-700'));
             var medal = (c.totalTx > 0 && i === 0) ? '🥇' : ((c.totalTx > 0 && i === 1) ? '🥈' : ((c.totalTx > 0 && i === 2) ? '🥉' : ('#' + (i + 1))));
             html +=
-                '<button type="button" onclick="filterRadarByCabdis(\'' + escapeHtml(c.name) + '\')" ' +
+                '<button type="button" data-cab="' + escapeHtml(c.name) + '" onclick="filterRadarByCabdis(this.dataset.cab)" ' +
                 'class="w-full text-left group px-3 py-2 rounded-xl border border-slate-100 hover:border-emerald-300 hover:bg-emerald-50/50 transition-all cursor-pointer" title="Buka Radar Kepatuhan ' + escapeHtml(c.name) + '">' +
                 '<div class="flex items-center justify-between gap-2 text-xs">' +
                 '<div class="flex items-center gap-2 min-w-0">' +
@@ -952,7 +984,15 @@
         if ($('adminTxBpp')) $('adminTxBpp').value = '';
         if ($('adminTxDana')) $('adminTxDana').value = '';
         if ($('adminTxNtpn')) $('adminTxNtpn').value = '';
+        if ($('adminTxStart')) $('adminTxStart').value = '';
+        if ($('adminTxEnd')) $('adminTxEnd').value = '';
         applyAdminTxFilters(true);
+    }
+
+    function onAdminTxPageSizeChange(val) {
+        ADMIN_TX_PAGE_SIZE = Number(val) === -1 ? -1 : (Number(val) || 20);
+        adminTxPage = 1;
+        renderAdminTxClientSide();
     }
 
     function applyAdminTxFilters(resetPage) {
@@ -969,6 +1009,10 @@
         }
 
         var q = f.q.toLowerCase();
+        var filterCabNum = f.cabdin ? extractCabdisNumClient_(f.cabdin) : 0;
+        var filterCabLower = f.cabdin ? f.cabdin.toLowerCase().trim() : '';
+        var filterKabNorm = f.kabKota ? normalizeRegionCompactClient_(f.kabKota) : '';
+
         adminTxFiltered = adminTxAllData.filter(function (item) {
             if (f.tipeUnit) {
                 var entType = getAdminTxItemEntityType(item);
@@ -977,12 +1021,21 @@
                 if (f.tipeUnit === 'DINAS_PUSAT' && entType !== 'DINAS_PUSAT') return false;
                 if (f.tipeUnit === 'CABDIS' && entType !== 'CABDIS') return false;
             }
-            if (f.cabdin && item.cabangDinas !== f.cabdin) return false;
-            if (f.kabKota && item.kabKota !== f.kabKota) return false;
+            if (f.cabdin) {
+                if (filterCabNum > 0) {
+                    if (extractCabdisNumClient_(item.cabangDinas) !== filterCabNum) return false;
+                } else if (String(item.cabangDinas || '').toLowerCase().trim() !== filterCabLower) {
+                    return false;
+                }
+            }
+            if (filterKabNorm) {
+                var itemKabNorm = normalizeRegionCompactClient_(item.kabKota);
+                if (!itemKabNorm || (itemKabNorm !== filterKabNorm && itemKabNorm.indexOf(filterKabNorm) === -1 && filterKabNorm.indexOf(itemKabNorm) === -1)) return false;
+            }
             if (f.bpp && item.bppJenisPajak !== f.bpp) return false;
             if (f.sumberDana && item.sumberDana !== f.sumberDana) return false;
-            if (f.startDate && item.bppTanggal && item.bppTanggal < f.startDate) return false;
-            if (f.endDate && item.bppTanggal && item.bppTanggal > f.endDate) return false;
+            if (f.startDate && (!item.bppTanggal || item.bppTanggal < f.startDate)) return false;
+            if (f.endDate && (!item.bppTanggal || item.bppTanggal > f.endDate)) return false;
             if (f.ntpnStatus === 'LENGKAP' && !item.ntpn && !item.isSiplah) return false;
             if (f.ntpnStatus === 'BELUM' && (item.ntpn || item.isSiplah)) return false;
             if (q) {
@@ -1006,11 +1059,13 @@
 
     function renderAdminTxClientSide() {
         var totalItems = adminTxFiltered.length;
-        var totalPages = Math.max(1, Math.ceil(totalItems / ADMIN_TX_PAGE_SIZE));
+        var showAll = ADMIN_TX_PAGE_SIZE === -1;
+        var pageSize = showAll ? Math.max(1, totalItems) : Math.max(1, ADMIN_TX_PAGE_SIZE || 20);
+        var totalPages = showAll ? 1 : Math.max(1, Math.ceil(totalItems / pageSize));
         if (adminTxPage > totalPages) adminTxPage = totalPages;
         if (adminTxPage < 1) adminTxPage = 1;
-        var start = (adminTxPage - 1) * ADMIN_TX_PAGE_SIZE;
-        var pageItems = adminTxFiltered.slice(start, start + ADMIN_TX_PAGE_SIZE);
+        var start = showAll ? 0 : (adminTxPage - 1) * pageSize;
+        var pageItems = showAll ? adminTxFiltered.slice() : adminTxFiltered.slice(start, start + pageSize);
 
         var totalBelanja = 0, totalPajak = 0, belumNtpn = 0;
         for (var j = 0; j < adminTxFiltered.length; j++) {
@@ -1025,6 +1080,7 @@
             currentPage: adminTxPage,
             totalPages: totalPages,
             totalItems: totalItems,
+            showAll: showAll,
             summary: { totalBelanja: totalBelanja, totalPajakSetor: totalPajak, belumNtpn: belumNtpn }
         });
     }
@@ -1238,7 +1294,9 @@
         $('adminTxSummary').textContent =
             res.totalItems + ' transaksi • Total Belanja Rp ' + formatRibuan(res.summary.totalBelanja) +
             ' • Pajak Setor Rp ' + formatRibuan(res.summary.totalPajakSetor) + ' • ' + res.summary.belumNtpn + ' belum NTPN';
-        $('adminTxPageInfo').textContent = 'Halaman ' + res.currentPage + ' dari ' + res.totalPages + ' (' + res.totalItems + ' data)';
+        $('adminTxPageInfo').textContent = res.showAll
+            ? ('Menampilkan semua ' + res.totalItems + ' data')
+            : ('Halaman ' + res.currentPage + ' dari ' + res.totalPages + ' (' + res.totalItems + ' data)');
         $('adminTxPrev').disabled = res.currentPage <= 1;
         $('adminTxNext').disabled = res.currentPage >= res.totalPages;
         syncAdminTxSelectAllState();
@@ -1261,7 +1319,7 @@
             var url = window.URL.createObjectURL(blob);
             var link = document.createElement('a');
             link.href = url;
-            link.download = 'rekap-pajak-terfilter-' + new Date().toISOString().slice(0, 10) + '.csv';
+            link.download = 'rekap-pajak-terfilter-' + getTodayLocalIso_() + '.csv';
             document.body.appendChild(link);
             link.click();
             document.body.removeChild(link);
@@ -1557,7 +1615,8 @@
             }
         }
 
-        callGasServer_('getAdminSchools', [String(sessionData.sessionToken), Number(adminSchoolPage), 25, q, cab, stat, tipe, kab], function (res) {
+        var schoolPageSize = $('adminSchoolPageSize') ? Number($('adminSchoolPageSize').value || 25) : 25;
+        callGasServer_('getAdminSchools', [String(sessionData.sessionToken), Number(adminSchoolPage), Number(schoolPageSize), q, cab, stat, tipe, kab], function (res) {
             if (!res || res.status !== 'success') {
                 var errMsg = res && res.message ? res.message : 'Gagal memuat radar kepatuhan.';
                 showToast(errMsg, 'error');
@@ -1601,7 +1660,9 @@
                     '<td data-label="Aksi" class="p-3 text-center">' + notifBtnAdm + '</td>';
                 body.appendChild(tr);
             }
-            $('adminSchoolPageInfo').textContent = 'Halaman ' + res.currentPage + ' dari ' + res.totalPages + ' (' + res.totalItems + ' data)';
+            $('adminSchoolPageInfo').textContent = schoolPageSize === -1
+                ? ('Menampilkan semua ' + res.totalItems + ' data')
+                : ('Halaman ' + res.currentPage + ' dari ' + res.totalPages + ' (' + res.totalItems + ' data)');
             $('adminSchoolPrev').disabled = res.currentPage <= 1;
             $('adminSchoolNext').disabled = res.currentPage >= res.totalPages;
         }, function (err) {
@@ -1631,6 +1692,65 @@
         npsn.value = '';
     }
 
+    var adminAccountPage = 1;
+    var adminAccountPageSize = 50;
+
+    function onAdminAccountPageSizeChange(val) {
+        adminAccountPageSize = Number(val) === -1 ? -1 : (Number(val) || 50);
+        adminAccountPage = 1;
+        renderAdminAccountsTable_();
+    }
+
+    function changeAdminAccountPage(delta) {
+        adminAccountPage += delta;
+        renderAdminAccountsTable_();
+    }
+
+    function renderAdminAccountsTable_() {
+        var body = $('adminAccountBody');
+        if (!body) return;
+        body.innerHTML = '';
+        if (!accountListCache.length) {
+            body.innerHTML = '<tr><td colspan="6" class="p-8 text-center text-slate-400">Belum ada akun.</td></tr>';
+            if ($('adminAccountPageInfo')) $('adminAccountPageInfo').textContent = 'Menampilkan 0 akun';
+            if ($('adminAccountPrev')) $('adminAccountPrev').disabled = true;
+            if ($('adminAccountNext')) $('adminAccountNext').disabled = true;
+            return;
+        }
+        var showAll = adminAccountPageSize === -1;
+        var pageSize = showAll ? accountListCache.length : Math.max(1, adminAccountPageSize);
+        var totalPages = Math.max(1, Math.ceil(accountListCache.length / pageSize));
+        if (adminAccountPage > totalPages) adminAccountPage = totalPages;
+        if (adminAccountPage < 1) adminAccountPage = 1;
+        var startIdx = showAll ? 0 : (adminAccountPage - 1) * pageSize;
+        var endIdx = showAll ? accountListCache.length : Math.min(accountListCache.length, startIdx + pageSize);
+
+        for (var i = startIdx; i < endIdx; i++) {
+            var item = accountListCache[i];
+            var tr = document.createElement('tr');
+            tr.innerHTML =
+                '<td data-label="Operator / User" class="p-3"><strong>' + escapeHtml(item.namaOperator) + '</strong><div class="text-slate-500">' + escapeHtml(item.username) + '</div></td>' +
+                '<td data-label="NPSN / Kode" class="p-3">' + escapeHtml(item.npsn) + '</td>' +
+                '<td data-label="Peran" class="p-3">' + (item.role === 'UNIT_DINAS' ? '<span class="text-indigo-700 font-semibold">Unit Dinas</span>' : 'Operator Sekolah') + '</td>' +
+                '<td data-label="Status" class="p-3"><span class="' + (item.status === 'AKTIF' ? 'text-emerald-700 font-semibold' : 'text-rose-700 font-semibold') + '">' + escapeHtml(item.status) + '</span></td>' +
+                '<td data-label="Login Terakhir" class="p-3">' + escapeHtml(item.lastLogin || 'Belum ada login tercatat') + '</td>' +
+                '<td data-label="Aksi" class="p-3 text-center whitespace-nowrap space-x-1">' +
+                '<button type="button" onclick="editAdminOperator(' + i + ')" class="px-2 py-1 bg-sky-100 text-sky-900 rounded-lg font-medium cursor-pointer">Edit</button>' +
+                '<button type="button" onclick="resetAdminOperatorPassword(' + i + ')" class="px-2 py-1 bg-amber-100 text-amber-900 rounded-lg font-medium cursor-pointer">Reset Password</button>' +
+                '<button type="button" onclick="toggleAdminOperatorStatus(' + i + ')" class="px-2 py-1 bg-slate-100 rounded-lg font-medium cursor-pointer">' + (item.status === 'AKTIF' ? 'Nonaktifkan' : 'Aktifkan') + '</button>' +
+                '<button type="button" onclick="deleteAdminOperator(' + i + ')" class="px-2 py-1 bg-rose-100 text-rose-800 rounded-lg font-medium cursor-pointer">Hapus</button>' +
+                '</td>';
+            body.appendChild(tr);
+        }
+        if ($('adminAccountPageInfo')) {
+            $('adminAccountPageInfo').textContent = showAll
+                ? ('Menampilkan semua ' + accountListCache.length + ' akun')
+                : ('Halaman ' + adminAccountPage + ' dari ' + totalPages + ' (' + accountListCache.length + ' akun)');
+        }
+        if ($('adminAccountPrev')) $('adminAccountPrev').disabled = adminAccountPage <= 1;
+        if ($('adminAccountNext')) $('adminAccountNext').disabled = adminAccountPage >= totalPages;
+    }
+
     function loadAdminAccounts() {
         if (!sessionData || sessionData.role !== 'ADMIN') return;
         var q = String($('adminAccountSearch').value || '').trim();
@@ -1640,29 +1760,8 @@
                 return;
             }
             accountListCache = res.items || [];
-            var body = $('adminAccountBody');
-            body.innerHTML = '';
-            if (!accountListCache.length) {
-                body.innerHTML = '<tr><td colspan="6" class="p-8 text-center text-slate-400">Belum ada akun.</td></tr>';
-                return;
-            }
-            for (var i = 0; i < accountListCache.length; i++) {
-                var item = accountListCache[i];
-                var tr = document.createElement('tr');
-                tr.innerHTML =
-                    '<td class="p-3"><strong>' + escapeHtml(item.namaOperator) + '</strong><div class="text-slate-500">' + escapeHtml(item.username) + '</div></td>' +
-                    '<td class="p-3">' + escapeHtml(item.npsn) + '</td>' +
-                    '<td class="p-3">' + (item.role === 'UNIT_DINAS' ? '<span class="text-indigo-700 font-semibold">Unit Dinas</span>' : 'Operator Sekolah') + '</td>' +
-                    '<td class="p-3"><span class="' + (item.status === 'AKTIF' ? 'text-emerald-700 font-semibold' : 'text-rose-700 font-semibold') + '">' + escapeHtml(item.status) + '</span></td>' +
-                    '<td class="p-3">' + escapeHtml(item.lastLogin || 'Belum ada login tercatat') + '</td>' +
-                    '<td class="p-3 text-center whitespace-nowrap space-x-1">' +
-                    '<button type="button" onclick="editAdminOperator(' + i + ')" class="px-2 py-1 bg-sky-100 text-sky-900 rounded-lg font-medium cursor-pointer">Edit</button>' +
-                    '<button type="button" onclick="resetAdminOperatorPassword(' + i + ')" class="px-2 py-1 bg-amber-100 text-amber-900 rounded-lg font-medium cursor-pointer">Reset Password</button>' +
-                    '<button type="button" onclick="toggleAdminOperatorStatus(' + i + ')" class="px-2 py-1 bg-slate-100 rounded-lg font-medium cursor-pointer">' + (item.status === 'AKTIF' ? 'Nonaktifkan' : 'Aktifkan') + '</button>' +
-                    '<button type="button" onclick="deleteAdminOperator(' + i + ')" class="px-2 py-1 bg-rose-100 text-rose-800 rounded-lg font-medium cursor-pointer">Hapus</button>' +
-                    '</td>';
-                body.appendChild(tr);
-            }
+            adminAccountPage = 1;
+            renderAdminAccountsTable_();
         }, function (err) {
             showToast('Gagal memuat akun: ' + (err && err.message ? err.message : String(err)), 'error');
         });
@@ -1840,7 +1939,7 @@
         }).join('\r\n');
         var link = document.createElement('a');
         link.href = window.URL.createObjectURL(new Blob(['\uFEFF' + csv], { type: 'text/csv;charset=utf-8' }));
-        link.download = 'kredensial-operator-' + new Date().toISOString().slice(0, 10) + '.csv';
+        link.download = 'kredensial-operator-' + getTodayLocalIso_() + '.csv';
         document.body.appendChild(link);
         link.click();
         document.body.removeChild(link);
@@ -1939,7 +2038,7 @@
 
     /** Membuat dan mengunduh file Excel (.xls) terfilter Admin dengan tag komentar XML yang valid */
     function generateAndDownloadAdminExcelFile(items) {
-        var dateStr = new Date().toISOString().slice(0, 10);
+        var dateStr = getTodayLocalIso_();
         var html = '<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:x="urn:schemas-microsoft-com:office:excel" xmlns="http://www.w3.org/TR/REC-html40">' +
             '<head><meta charset="utf-8">' +
             '<!--[if gte mso 9]><xml><x:ExcelWorkbook><x:ExcelWorksheets><x:ExcelWorksheet><x:Name>Rekap Pajak Terfilter</x:Name><x:WorksheetOptions><x:DisplayGridlines/></x:WorksheetOptions></x:ExcelWorksheet></x:ExcelWorksheets></x:ExcelWorkbook></xml><![endif]-->' +

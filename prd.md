@@ -271,6 +271,17 @@ ZONA BAWAH: MASTER CONTEXT & LOGIKA SISTEM TERKINI (LIVING CONTEXT)
   - **QR & Hash Verifikasi Digital BPP:** `renderPrintBppDocument()` menyertakan segel *Verifikasi Digital SAJAK* dengan matriks QR vektor SVG murni + kode hash deterministik `SAJAK-<NPSN>-<PERIODE>-<HASH8>`.
   - **Ekspor Kertas Kerja Bantu Coretax DJP (`📤 Bantu Coretax (.xls)`):** `exportCoretaxHelperExcel()` mengekspor rincian masa pajak, NITKU 22 digit, NPWP 16 digit, kode objek pajak Coretax, dan estimasi DPP dengan proteksi format teks Excel (`\@`).
 
+### 10.7 Hasil Audit Mendalam & Pemilihan Jumlah Baris Tabel Universal (Sprint 12)
+* **9 Perbaikan Audit Logika & Edge-Case (`code.gs`, `index.html`, `js_core.html`, `js_operator.html`, `js_monitoring_admin.html`):**
+  - Menjadikan NPWP Rekanan opsional di frontend pada jalur `SIPLah`/`E-Katalog` (selaras dengan backend `code.gs`), dan hanya memvalidasi digit jika diisi.
+  - Mengganti parser nominal BKU ARKAS dengan `parseFlexibleAmount_()` agar akurat membaca format Indonesia (`3.000.000,50`) maupun US/Excel (`3,000,000.50`).
+  - Menormalisasi pencocokan filter `Kabupaten/Kota` & `Cabang Dinas` di Rekap Transaksi Admin (tahan beda kapitalisasi/awalan `Kab.`/`Kota`), melengkapi `resetAdminTxFilters()` untuk ikut menghapus filter tanggal, serta menyelaraskan filter tanggal untuk baris bertanggal kosong.
+  - Memperbaiki *race condition* & invalidasi cache `arkasExistingTxCache`, mendukung parameter durasi pada `showToast(message, type, durationMs)`, memakai tanggal lokal WIB `getTodayLocalIso_()`, serta mengamankan `onclick` dinamis dengan atribut `data-id`/`data-cab`.
+  - Menghubungkan `#filterBulanBpp` & `#filterTahunBpp` secara langsung ke tabel Riwayat Pajak (`getRiwayatPajakData_`).
+* **Kontrol Jumlah Baris Tampilan Universal di Semua 5 Tabel Utama:**
+  - Menambahkan dropdown **`Tampilkan: [10/20/25 / 50 / 100 / 200 / Semua]`** pada footer **Riwayat Pajak**, **Monitoring Cabdis**, **Rekap Transaksi Admin**, **Radar Kepatuhan Admin**, dan **Manajemen Akun Admin** agar pengguna tidak perlu klik *Berikutnya* berulang kali.
+
+
 
 
 

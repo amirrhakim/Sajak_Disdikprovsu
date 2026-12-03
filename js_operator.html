@@ -91,8 +91,13 @@
 
             if (noBillingInput) noBillingInput.removeAttribute('required');
             if (tglBillingInput) tglBillingInput.removeAttribute('required');
+            if ($('p_npwpPerusahaan')) $('p_npwpPerusahaan').removeAttribute('required');
+            if ($('lblNpwpPerusahaan')) {
+                $('lblNpwpPerusahaan').textContent = 'NPWP Perusahaan / Penerima (Opsional untuk ' + (unit ? 'E-Katalog' : 'SIPLah') + ')';
+            }
             if (badgeBilling) badgeBilling.style.display = 'none';
             if (badgeNtpn) badgeNtpn.style.display = 'none';
+            updateDigitBadge('p_npwpPerusahaan');
         } else {
             if (wrapInv) wrapInv.classList.add('hidden');
             if (wrapBilling) wrapBilling.classList.remove('hidden');
@@ -112,11 +117,16 @@
             if (tglBillingInput) {
                 tglBillingInput.setAttribute('required', 'required');
             }
+            if ($('p_npwpPerusahaan')) $('p_npwpPerusahaan').setAttribute('required', 'required');
+            if ($('lblNpwpPerusahaan')) {
+                $('lblNpwpPerusahaan').textContent = 'NPWP Perusahaan / Penerima (15/16 Digit) *';
+            }
             if (ntpnInput) {
                 ntpnInput.placeholder = 'Bisa disusulkan lewat menu Riwayat';
             }
             if (badgeBilling) badgeBilling.style.display = 'block';
             if (badgeNtpn) badgeNtpn.style.display = 'block';
+            updateDigitBadge('p_npwpPerusahaan');
             updateDigitBadge('p_noBilling');
             updateDigitBadge('p_ntpn');
         }
@@ -246,13 +256,18 @@
         var isSiplah = ($('p_jalurBelanja') && $('p_jalurBelanja').value === 'SIPLAH');
         var unit = isUnit();
         var defaultPlatform = unit ? 'E-Katalog' : 'SIPLah';
-        var fieldsToValidate = ['p_npwpPerusahaan'];
+        var fieldsToValidate = [];
         var noInvoiceSiplah = '';
 
         if (!isSiplah) {
+            fieldsToValidate.push('p_npwpPerusahaan');
             fieldsToValidate.push('p_noBilling');
             fieldsToValidate.push('p_ntpn');
         } else {
+            // Untuk SIPLah / E-Katalog, NPWP rekanan opsional — validasi digit hanya jika diisi
+            if ($('p_npwpPerusahaan') && String($('p_npwpPerusahaan').value || '').trim() !== '') {
+                fieldsToValidate.push('p_npwpPerusahaan');
+            }
             noInvoiceSiplah = $('p_noInvoiceSiplah') ? String($('p_noInvoiceSiplah').value || '').trim() : '';
             if (!noInvoiceSiplah) {
                 showToast('Mohon cantumkan Nomor Invoice / Pemesanan ' + (unit ? 'E-Katalog' : 'SIPLah') + ' terlebih dahulu.', 'warning');
@@ -338,6 +353,8 @@
             cancelEditMode();
             discardFormDraft();
             historyCache = {};
+            arkasExistingTxCache = null;
+            arkasPrefetchPromise = null;
 
             if (res.updatedHistory) {
                 historyCache['1__'] = res.updatedHistory;
@@ -441,8 +458,7 @@
             'p_nilaiPajakSetor', 'p_jenisPajakRincian', 'p_tanggalBilling', 'p_noBilling', 'p_noFaktur', 'p_noBupot', 'p_ntpn', 'p_tanggalSetor', 'p_ket', 'p_linkBukti', 'p_noArkas', 'p_noInvoiceSiplah']
             .forEach(function (id) { if ($(id)) $(id).value = ''; });
         if ($('p_bppTanggal')) {
-            var nowLocal = new Date(Date.now() - new Date().getTimezoneOffset() * 60000);
-            $('p_bppTanggal').value = nowLocal.toISOString().slice(0, 10);
+            $('p_bppTanggal').value = getTodayLocalIso_();
         }
         ['p_jenisPengadaan', 'p_bppJenisPajak', 'p_sumberDana'].forEach(function (id) { if ($(id)) $(id).selectedIndex = 0; });
         if ($('p_jalurBelanja')) {
@@ -473,16 +489,19 @@
 
     function loadRiwayatServer(page, forceRefresh) {
         if (!sessionData || !sessionData.operator) return;
-        var q = String($('filterSearchRiwayat').value || '').trim();
-        var fPajak = String($('filterPajakRiwayat').value || '').trim();
-        var cacheKey = page + '_' + q + '_' + fPajak;
+        var q = String($('filterSearchRiwayat') ? $('filterSearchRiwayat').value : '').trim();
+        var fPajak = String($('filterPajakRiwayat') ? $('filterPajakRiwayat').value : '').trim();
+        var fBulan = String($('filterBulanBpp') ? $('filterBulanBpp').value : '').trim();
+        var fTahun = String($('filterTahunBpp') ? $('filterTahunBpp').value : '').trim();
+        var pSize = $('riwayatPageSize') ? Number($('riwayatPageSize').value || 10) : 10;
+        var cacheKey = page + '_' + pSize + '_' + q + '_' + fPajak + '_' + fBulan + '_' + fTahun;
         if (!forceRefresh && historyCache[cacheKey]) {
             renderRiwayatTable(historyCache[cacheKey]);
             return;
         }
 
         $('riwayatLoading').classList.remove('hidden');
-        callGasServer_('getRiwayatPajakByNpsn', [String(sessionData.operator.npsn), Number(page), 10, q, fPajak, String(sessionData.sessionToken)], function (res) {
+        callGasServer_('getRiwayatPajakByNpsn', [String(sessionData.operator.npsn), Number(page), Number(pSize), q, fPajak, String(sessionData.sessionToken), fBulan, fTahun], function (res) {
             $('riwayatLoading').classList.add('hidden');
             if (!res || res.status === 'error') {
                 showToast(res && res.message ? res.message : 'Gagal memuat riwayat pajak.', 'error');
@@ -561,7 +580,10 @@
         }
 
         window.currentRenderedItems = res.items || [];
-        $('pageInfoRiwayat').textContent = 'Halaman ' + res.currentPage + ' dari ' + res.totalPages + ' (Total ' + res.totalItems + ' data)';
+        var pSizeCur = $('riwayatPageSize') ? Number($('riwayatPageSize').value || 10) : 10;
+        $('pageInfoRiwayat').textContent = pSizeCur === -1
+            ? ('Menampilkan semua ' + res.totalItems + ' data')
+            : ('Halaman ' + res.currentPage + ' dari ' + res.totalPages + ' (Total ' + res.totalItems + ' data)');
         $('btnPrevPage').disabled = res.currentPage <= 1;
         $('btnNextPage').disabled = res.currentPage >= res.totalPages;
         onRiwayatCheckboxChange();
@@ -590,6 +612,8 @@
                         return;
                     }
                     historyCache = {};
+                    arkasExistingTxCache = null;
+                    arkasPrefetchPromise = null;
                     showToast(res.message || 'Transaksi berhasil dihapus.', 'success');
                     loadRiwayatServer(currentRiwayatPage, true);
                 }, function (err) {
@@ -1512,7 +1536,7 @@
         $('bulkNtpnTargetCount').textContent = selectedNtpnItems.length;
         $('bulk_ntpn').value = '';
         $('bulkNtpnCounter').textContent = '0/16';
-        $('bulk_tanggalSetor').value = new Date().toISOString().slice(0, 10);
+        $('bulk_tanggalSetor').value = getTodayLocalIso_();
         $('bulkNtpnError').classList.add('hidden');
 
         var listContainer = $('bulkNtpnItemsList');
@@ -1584,6 +1608,31 @@
 
     var xlsxLoaderCallbacks = null;
     var arkasExistingTxCache = null;
+    var arkasPrefetchPromise = null;
+
+    /** Parser nominal tahan format campuran Indonesia (3.000.000,50) maupun US/Excel (3,000,000.50 / 3,000,000) */
+    function parseFlexibleAmount_(rawVal) {
+        if (rawVal === null || rawVal === undefined || rawVal === '') return 0;
+        if (typeof rawVal === 'number') return isFinite(rawVal) ? rawVal : 0;
+        var s = String(rawVal).trim().replace(/^Rp\.?\s*/i, '').replace(/\s+/g, '');
+        if (!s) return 0;
+
+        if (/^-?\d{1,3}(\.\d{3})+(,\d+)?$/.test(s)) {
+            s = s.replace(/\./g, '').replace(',', '.');
+        } else if (/^-?\d{1,3}(,\d{3})+(\.\d+)?$/.test(s)) {
+            s = s.replace(/,/g, '');
+        } else if (/^-?\d+,\d{1,2}$/.test(s)) {
+            s = s.replace(',', '.');
+        } else if (/^-?\d+(,\d{3})+$/.test(s)) {
+            s = s.replace(/,/g, '');
+        } else if (/^-?\d+(\.\d{3})+$/.test(s)) {
+            s = s.replace(/\./g, '');
+        } else {
+            s = s.replace(/[^0-9.\-]/g, '');
+        }
+        var n = parseFloat(s);
+        return isFinite(n) ? n : 0;
+    }
 
     function findExistingDuplicateForArkas_(tglStr, belanja, noBukti, uraian) {
         if (!arkasExistingTxCache || !arkasExistingTxCache.length) return null;
@@ -1646,12 +1695,15 @@
         $('modalImportArkas').classList.remove('hidden');
         // Pre-fetch SheetJS & riwayat transaksi sekolah (untuk Smart Duplicate Guard) di latar belakang
         ensureXlsxLoaded_(null, null);
-        if (sessionData && sessionData.operator && sessionData.sessionToken) {
-            callGasServer_('getRiwayatPajakByNpsn', [String(sessionData.operator.npsn), 1, 5000, '', '', String(sessionData.sessionToken)], function (res) {
-                if (res && res.items) {
-                    arkasExistingTxCache = res.items;
-                }
-            }, function () {});
+        if (sessionData && sessionData.operator && sessionData.sessionToken && !arkasExistingTxCache) {
+            arkasPrefetchPromise = new Promise(function (resolve) {
+                callGasServer_('getRiwayatPajakByNpsn', [String(sessionData.operator.npsn), 1, 5000, '', '', String(sessionData.sessionToken)], function (res) {
+                    if (res && res.items) {
+                        arkasExistingTxCache = res.items;
+                    }
+                    resolve();
+                }, function () { resolve(); });
+            });
         }
     }
 
@@ -1672,15 +1724,22 @@
         reader.onload = function (evt) {
             var data = new Uint8Array(evt.target.result);
             ensureXlsxLoaded_(function () {
-                try {
-                    var wb = XLSX.read(data, { type: 'array', cellDates: true });
-                    var firstSheetName = wb.SheetNames[0];
-                    var ws = wb.Sheets[firstSheetName];
-                    var rows = XLSX.utils.sheet_to_json(ws, { header: 1, raw: false, dateNF: 'yyyy-mm-dd' });
-                    processArkasRows(rows);
-                } catch (err) {
-                    showToast('Gagal membaca file Excel/CSV: ' + err.message, 'error');
-                    $('arkasParseLoading').classList.add('hidden');
+                var runParse = function () {
+                    try {
+                        var wb = XLSX.read(data, { type: 'array', cellDates: true });
+                        var firstSheetName = wb.SheetNames[0];
+                        var ws = wb.Sheets[firstSheetName];
+                        var rows = XLSX.utils.sheet_to_json(ws, { header: 1, raw: false, dateNF: 'yyyy-mm-dd' });
+                        processArkasRows(rows);
+                    } catch (err) {
+                        showToast('Gagal membaca file Excel/CSV: ' + err.message, 'error');
+                        $('arkasParseLoading').classList.add('hidden');
+                    }
+                };
+                if (!arkasExistingTxCache && arkasPrefetchPromise && typeof arkasPrefetchPromise.then === 'function') {
+                    arkasPrefetchPromise.then(runParse);
+                } else {
+                    runParse();
                 }
             }, function () {
                 showToast('Gagal mengunduh library SheetJS. Pastikan koneksi internet aktif.', 'error');
@@ -1747,13 +1806,7 @@
 
             if (!uraian && !noBukti) continue;
 
-            var belanja = 0;
-            if (typeof pengeluaranRaw === 'number') {
-                belanja = pengeluaranRaw;
-            } else {
-                var numStr = String(pengeluaranRaw || '').replace(/[^0-9,-]/g, '').replace(',', '.');
-                belanja = parseFloat(numStr) || 0;
-            }
+            var belanja = parseFlexibleAmount_(pengeluaranRaw);
             if (belanja <= 0) continue;
 
             var uraianLower = uraian.toLowerCase();
@@ -1768,7 +1821,7 @@
 
             var tglStr = '';
             if (tglRaw instanceof Date) {
-                tglStr = tglRaw.toISOString().slice(0, 10);
+                tglStr = getTodayLocalIso_(tglRaw);
             } else if (typeof tglRaw === 'string') {
                 var matchDate = tglRaw.match(/(\d{4})[-\/](\d{1,2})[-\/](\d{1,2})/) || tglRaw.match(/(\d{1,2})[-\/](\d{1,2})[-\/](\d{4})/);
                 if (matchDate) {
@@ -1778,10 +1831,10 @@
                         tglStr = matchDate[3] + '-' + ('0' + matchDate[2]).slice(-2) + '-' + ('0' + matchDate[1]).slice(-2);
                     }
                 } else {
-                    tglStr = new Date().toISOString().slice(0, 10);
+                    tglStr = getTodayLocalIso_();
                 }
             } else {
-                tglStr = new Date().toISOString().slice(0, 10);
+                tglStr = getTodayLocalIso_();
             }
 
             var isSiplah = uraianLower.indexOf('siplah') >= 0 || uraianLower.indexOf('blibli') >= 0 || uraianLower.indexOf('pesonaedu') >= 0 || uraianLower.indexOf('intan') >= 0 || uraianLower.indexOf('e-katalog') >= 0;
@@ -2038,6 +2091,8 @@
             }
             closeImportArkasModal();
             historyCache = {};
+            arkasExistingTxCache = null;
+            arkasPrefetchPromise = null;
             loadRiwayatServer(1, true);
             var savedCnt = res.savedCount !== undefined ? res.savedCount : (res.count !== undefined ? res.count : itemsToSend.length);
             showSimpleModal('Import BKU Berhasil!', 'Sebanyak ' + savedCnt + ' transaksi belanja dari ARKAS berhasil disimpan ke database SAJAK secara massal.');

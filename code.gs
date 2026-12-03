@@ -2274,19 +2274,19 @@ function buildTransaction_(r, rowIdx) {
   };
 }
 
-function getRiwayatPajakByNpsn(npsn, page, pageSize, searchQuery, filterJenisPajak, sessionToken) {
+function getRiwayatPajakByNpsn(npsn, page, pageSize, searchQuery, filterJenisPajak, sessionToken, filterBulan, filterTahun) {
   try {
     var account = getSessionAccount_(sessionToken);
     if (!account || (account.role !== 'OPERATOR' && account.role !== 'UNIT_DINAS') || text_(npsn) !== account.npsn) {
       return { status: 'error', message: 'Akses ditolak atau sesi telah berakhir.' };
     }
-    return getRiwayatPajakData_(npsn, page, pageSize, searchQuery, filterJenisPajak);
+    return getRiwayatPajakData_(npsn, page, pageSize, searchQuery, filterJenisPajak, filterBulan, filterTahun);
   } catch (err) {
     return { status: 'error', message: err.message || String(err) };
   }
 }
 
-function getRiwayatPajakData_(npsn, page, pageSize, searchQuery, filterJenisPajak) {
+function getRiwayatPajakData_(npsn, page, pageSize, searchQuery, filterJenisPajak, filterBulan, filterTahun) {
   var emptyRes = {
     items: [], totalItems: 0, totalPages: 1, currentPage: 1,
     summary: { totalTransaksi: 0, totalBelanja: 0, totalPajakSetor: 0, lunasNtpn: 0, belumNtpn: 0 }
@@ -2312,6 +2312,8 @@ function getRiwayatPajakData_(npsn, page, pageSize, searchQuery, filterJenisPaja
 
   var q = text_(searchQuery).toLowerCase();
   var fPajak = text_(filterJenisPajak);
+  var fBulan = text_(filterBulan);
+  var fTahun = text_(filterTahun);
   var rows = [];
   var sum = { totalTransaksi: 0, totalBelanja: 0, totalPajakSetor: 0, lunasNtpn: 0, belumNtpn: 0 };
 
@@ -2322,18 +2324,28 @@ function getRiwayatPajakData_(npsn, page, pageSize, searchQuery, filterJenisPaja
     sum.totalPajakSetor += item.nilaiPajakSetor;
     if (item.ntpn || item.isSiplah) sum.lunasNtpn++; else sum.belumNtpn++;
     if (fPajak && item.bppJenisPajak !== fPajak) continue;
+    if (fTahun) {
+      var tglStr = String(item.bppTanggal || '');
+      if (tglStr.indexOf(fTahun) !== 0) continue;
+    }
+    if (fBulan) {
+      var tParts = String(item.bppTanggal || '').split('-');
+      if (tParts.length < 2 || tParts[1] !== fBulan) continue;
+    }
     if (q) {
-      var haystack = (item.uraianKegiatan + ' ' + item.namaPerusahaan + ' ' + item.noBilling + ' ' + item.ntpn + ' ' + item.sumberDana + ' ' + item.jenisPajakRincian).toLowerCase();
+      var haystack = (item.uraianKegiatan + ' ' + item.namaPerusahaan + ' ' + item.noBilling + ' ' + item.ntpn + ' ' + item.sumberDana + ' ' + item.jenisPajakRincian + ' ' + (item.noArkas || '')).toLowerCase();
       if (haystack.indexOf(q) === -1) continue;
     }
     rows.push(item);
   }
 
-  var pSize = Math.min(5000, Math.max(1, Number(pageSize) || 10));
+  var reqSize = Number(pageSize);
+  var returnAll = reqSize === -1 || reqSize >= 5000;
+  var pSize = returnAll ? Math.max(1, rows.length) : Math.min(5000, Math.max(1, reqSize || 10));
   var totalPages = Math.max(1, Math.ceil(rows.length / pSize));
-  var curPage = Math.min(Math.max(1, Number(page) || 1), totalPages);
+  var curPage = returnAll ? 1 : Math.min(Math.max(1, Number(page) || 1), totalPages);
   return {
-    items: rows.slice((curPage - 1) * pSize, curPage * pSize),
+    items: returnAll ? rows : rows.slice((curPage - 1) * pSize, curPage * pSize),
     totalItems: rows.length, totalPages: totalPages, currentPage: curPage, summary: sum
   };
 }
@@ -2431,13 +2443,17 @@ function getFilteredAdminTransactions_(data, filters) {
       if (filters.tipeUnit === 'CABDIS' && entType !== 'CABDIS') continue;
     }
     if (filters.cabdin && normalizeCabdinName_(item.cabangDinas) !== normalizeCabdinName_(filters.cabdin)) continue;
-    if (filters.kabKota && item.kabKota !== filters.kabKota) continue;
+    if (filters.kabKota) {
+      var itemKabNorm = normalizeRegionCompact_(item.kabKota);
+      var filterKabNorm = normalizeRegionCompact_(filters.kabKota);
+      if (filterKabNorm && (!itemKabNorm || (itemKabNorm !== filterKabNorm && itemKabNorm.indexOf(filterKabNorm) === -1 && filterKabNorm.indexOf(itemKabNorm) === -1))) continue;
+    }
     if (filters.bpp && item.bppJenisPajak !== filters.bpp) continue;
     if (filters.sumberDana && item.sumberDana !== filters.sumberDana) continue;
     if (filters.ntpnStatus === 'LENGKAP' && !item.ntpn && !item.isSiplah) continue;
     if (filters.ntpnStatus === 'BELUM' && (item.ntpn || item.isSiplah)) continue;
-    if (filters.startDate && item.bppTanggal < filters.startDate) continue;
-    if (filters.endDate && item.bppTanggal > filters.endDate) continue;
+    if (filters.startDate && (!item.bppTanggal || item.bppTanggal < filters.startDate)) continue;
+    if (filters.endDate && (!item.bppTanggal || item.bppTanggal > filters.endDate)) continue;
     if (query) {
       var searchable = [item.npsn, item.namaSekolah, item.uraianKegiatan, item.namaPerusahaan, item.noBilling, item.ntpn, item.sumberDana, item.jenisPajakRincian, item.ket].join(' ').toLowerCase();
       if (searchable.indexOf(query) === -1) continue;
