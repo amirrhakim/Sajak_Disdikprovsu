@@ -30,6 +30,14 @@
     var selectedNtpnItems = [];
     var parsedArkasItems = [];
     var draftSaveTimer = null;
+    var lockedPeriodsList = [];
+    var currentSchoolNotifs = [];
+    var currentDetailModalSchool = null;
+    var BULAN_NAMES_ID = {
+        '01': 'Januari', '02': 'Februari', '03': 'Maret', '04': 'April',
+        '05': 'Mei', '06': 'Juni', '07': 'Juli', '08': 'Agustus',
+        '09': 'September', '10': 'Oktober', '11': 'November', '12': 'Desember'
+    };
 
     /* State Cache Admin Transaksi */
     var adminTxAllData = null;
@@ -385,6 +393,14 @@
         lastSavedReceipt = null;
         adminEditing = false;
         editingRecordNo = '';
+        lockedPeriodsList = [];
+        currentSchoolNotifs = [];
+        currentDetailModalSchool = null;
+        if ($('btnTopNotifications')) $('btnTopNotifications').classList.add('hidden');
+        if ($('badgeUnreadNotif')) {
+            $('badgeUnreadNotif').textContent = '0';
+            $('badgeUnreadNotif').classList.add('hidden');
+        }
 
         ['p_npsn', 'p_namaSekolah', 'p_subUnitCoretax', 'p_kabKota', 'p_cabangDinas', 'p_editRowIdx'].forEach(function (id) {
             if ($(id)) $(id).value = '';
@@ -846,6 +862,10 @@
     function applyAuthenticatedSession_(res, isRestored) {
         clearAllUserState();
         sessionData = res;
+        lockedPeriodsList = Array.isArray(res.lockedPeriods)
+            ? res.lockedPeriods.slice()
+            : ((res.master && Array.isArray(res.master.lockedPeriods)) ? res.master.lockedPeriods.slice() : []);
+        updateLockedPeriodsBadge_();
         try {
             if (res.sessionToken) sessionStorage.setItem(SESSION_STORAGE_KEY, String(res.sessionToken));
         } catch (e) {}
@@ -856,6 +876,7 @@
         $('btnTopPassword').classList.remove('hidden');
 
         if (res.role === 'ADMIN') {
+            if ($('btnTopNotifications')) $('btnTopNotifications').classList.add('hidden');
             $('topbarSchoolName').textContent = 'Admin: ' + res.admin.nama;
             $('operatorNav').classList.add('hidden');
             $('operatorWorkspace').classList.add('hidden');
@@ -864,6 +885,15 @@
             if (typeof switchAdminTab === 'function') switchAdminTab('overview');
             if (typeof loadAdminOverview === 'function') loadAdminOverview();
             return;
+        }
+
+        if ($('btnTopNotifications')) $('btnTopNotifications').classList.remove('hidden');
+        var unreadInit = Number(res.unreadNotifCount || 0);
+        updateUnreadNotifBadge_(unreadInit);
+        if (unreadInit > 0 && !isRestored) {
+            setTimeout(function () {
+                showToast('🔔 Anda memiliki ' + unreadInit + ' pesan pengingat belum dibaca dari Admin / Cabang Dinas. Klik ikon lonceng di kanan atas.', 'info');
+            }, 400);
         }
 
         applyRoleLabels();
@@ -1125,11 +1155,145 @@
         }
     }
 
+    /* ===================== SPRINT 11: HELPER PERIODE TERKUNCI & KOTAK MASUK NOTIFIKASI ===================== */
+
+    function isPeriodLocked_(dateStr) {
+        if (!dateStr || String(dateStr).length < 7) return false;
+        if (sessionData && sessionData.role === 'ADMIN') return false;
+        var ym = String(dateStr).slice(0, 7);
+        return lockedPeriodsList.indexOf(ym) !== -1;
+    }
+
+    function formatPeriodYmIndo_(ym) {
+        var parts = String(ym || '').split('-');
+        if (parts.length < 2) return String(ym || '');
+        return (BULAN_NAMES_ID[parts[1]] || parts[1]) + ' ' + parts[0];
+    }
+
+    function updateLockedPeriodsBadge_() {
+        var badge = $('badgeLockedPeriodsCount');
+        if (badge) {
+            var cnt = lockedPeriodsList ? lockedPeriodsList.length : 0;
+            badge.textContent = String(cnt);
+            badge.classList.toggle('hidden', cnt <= 0);
+        }
+        if (typeof updateFormStickySummary === 'function') {
+            updateFormStickySummary();
+        }
+    }
+
+    function updateUnreadNotifBadge_(count) {
+        var badge = $('badgeUnreadNotif');
+        if (!badge) return;
+        var n = Math.max(0, Number(count || 0));
+        badge.textContent = n > 99 ? '99+' : String(n);
+        badge.classList.toggle('hidden', n <= 0);
+    }
+
+    function openSchoolNotificationsModal() {
+        if (!sessionData || !sessionData.sessionToken) return;
+        if ($('modalSchoolNotifications')) $('modalSchoolNotifications').classList.remove('hidden');
+        loadMyNotifications();
+    }
+
+    function closeSchoolNotificationsModal() {
+        if ($('modalSchoolNotifications')) $('modalSchoolNotifications').classList.add('hidden');
+    }
+
+    function loadMyNotifications() {
+        if (!sessionData || !sessionData.sessionToken) return;
+        var listEl = $('schoolNotifListBody');
+        var sumEl = $('schoolNotifSummaryText');
+        if (listEl) {
+            listEl.innerHTML =
+                '<div class="space-y-2.5">' +
+                '<div class="skeleton-shimmer h-20 w-full"></div>' +
+                '<div class="skeleton-shimmer h-20 w-full"></div>' +
+                '</div>';
+        }
+        if (sumEl) sumEl.textContent = 'Memuat kotak masuk...';
+
+        callGasServer_('getMyNotifications', [String(sessionData.sessionToken)], function (res) {
+            if (!res || res.status !== 'success') {
+                if (listEl) listEl.innerHTML = '<div class="p-8 text-center text-rose-600 text-xs font-medium">Gagal memuat notifikasi: ' + escapeHtml((res && res.message) || 'Kesalahan server') + '</div>';
+                return;
+            }
+            currentSchoolNotifs = res.items || [];
+            var unread = Number(res.unreadCount || 0);
+            updateUnreadNotifBadge_(unread);
+            if ($('btnMarkAllNotifRead')) {
+                $('btnMarkAllNotifRead').classList.toggle('hidden', unread <= 0);
+            }
+            if (sumEl) {
+                sumEl.textContent = currentSchoolNotifs.length
+                    ? (currentSchoolNotifs.length + ' pesan diterima • ' + (unread > 0 ? (unread + ' belum dibaca') : 'Semua sudah dibaca'))
+                    : 'Belum ada pesan pengingat';
+            }
+
+            if (!listEl) return;
+            if (!currentSchoolNotifs.length) {
+                listEl.innerHTML =
+                    '<div class="py-12 text-center">' +
+                    '<div class="text-3xl mb-2">📭</div>' +
+                    '<p class="text-sm font-bold text-slate-700">Kotak Masuk Masih Kosong</p>' +
+                    '<p class="text-xs text-slate-500 mt-1">Belum ada pengingat baru dari Admin Provinsi maupun Cabang Dinas.</p>' +
+                    '</div>';
+                return;
+            }
+
+            var html = '';
+            for (var i = 0; i < currentSchoolNotifs.length; i++) {
+                var nf = currentSchoolNotifs[i];
+                var isAdminSender = String(nf.pengirimRole || '').toUpperCase().indexOf('ADMIN') !== -1;
+                var senderBadge = isAdminSender
+                    ? '<span class="px-2 py-0.5 rounded-full bg-amber-100 text-amber-900 border border-amber-300 text-[10px] font-extrabold uppercase">🏛️ ' + escapeHtml(nf.pengirimNama || 'Admin Provinsi') + '</span>'
+                    : '<span class="px-2 py-0.5 rounded-full bg-sky-100 text-sky-900 border border-sky-300 text-[10px] font-extrabold uppercase">📍 ' + escapeHtml(nf.pengirimNama || 'Cabang Dinas') + '</span>';
+                var unreadPill = !nf.sudahDibaca
+                    ? '<span class="px-2 py-0.5 rounded-full bg-rose-600 text-white text-[10px] font-extrabold">BARU</span>'
+                    : '<span class="text-[10px] text-emerald-700 font-semibold">✓ Dibaca</span>';
+                var cardCls = !nf.sudahDibaca
+                    ? 'bg-white border-2 border-emerald-400 shadow-md rounded-2xl p-4 space-y-2 transition-all'
+                    : 'bg-white/80 border border-slate-200 rounded-2xl p-4 space-y-2 opacity-90 transition-all';
+
+                html +=
+                    '<div class="' + cardCls + '">' +
+                    '<div class="flex flex-wrap items-center justify-between gap-2">' +
+                    '<div class="flex flex-wrap items-center gap-1.5">' + senderBadge + unreadPill + '</div>' +
+                    '<span class="text-[11px] text-slate-400 font-mono">' + escapeHtml(nf.waktu || '-') + '</span>' +
+                    '</div>' +
+                    '<h4 class="text-sm font-bold text-slate-900">' + escapeHtml(nf.judul || 'Pengingat Kepatuhan Pajak') + '</h4>' +
+                    '<p class="text-xs text-slate-700 whitespace-pre-line leading-relaxed">' + escapeHtml(nf.pesan || '') + '</p>' +
+                    (!nf.sudahDibaca
+                        ? '<div class="pt-1 flex justify-end"><button type="button" onclick="markNotificationRead(\'' + escapeHtml(nf.id) + '\')" class="px-3 py-1 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 rounded-lg text-[11px] font-semibold cursor-pointer">✓ Tandai Sudah Dibaca</button></div>'
+                        : '') +
+                    '</div>';
+            }
+            listEl.innerHTML = html;
+        }, function (err) {
+            if (listEl) listEl.innerHTML = '<div class="p-8 text-center text-rose-600 text-xs">Koneksi gagal: ' + escapeHtml(err && err.message ? err.message : String(err)) + '</div>';
+        });
+    }
+
+    function markNotificationRead(idOrAll) {
+        if (!sessionData || !sessionData.sessionToken) return;
+        callGasServer_('markNotificationsRead', [String(sessionData.sessionToken), String(idOrAll || 'ALL')], function (res) {
+            if (res && res.status === 'success') {
+                updateUnreadNotifBadge_(res.unreadCount || 0);
+                loadMyNotifications();
+            }
+        }, function (err) {
+            showToast('Gagal memperbarui status baca: ' + (err && err.message ? err.message : String(err)), 'error');
+        });
+    }
+
     /* ===================== SENTUHAN UX WEB MODERN (ESC, OFFLINE, AUTO-RESTORE F5) ===================== */
     document.addEventListener('keydown', function (ev) {
         if (ev.key !== 'Escape') return;
         var modalOrder = [
             ['modalCustomDialog', function () { var c = $('customDialogCancelBtn'); if (c) c.click(); else $('modalCustomDialog').classList.add('hidden'); }],
+            ['modalSendNotification', function () { if (typeof closeSendNotificationModal === 'function') closeSendNotificationModal(); }],
+            ['modalSchoolNotifications', closeSchoolNotificationsModal],
+            ['modalPeriodLock', function () { if (typeof closePeriodLockModal === 'function') closePeriodLockModal(); }],
             ['modalPassword', closePasswordModal],
             ['modalSchoolDetail', function () { if (typeof closeSchoolDetailModal === 'function') closeSchoolDetailModal(); }],
             ['modalImportArkas', function () { if (typeof closeImportArkasModal === 'function') closeImportArkasModal(); }],

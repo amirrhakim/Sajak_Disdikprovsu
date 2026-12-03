@@ -258,6 +258,20 @@ ZONA BAWAH: MASTER CONTEXT & LOGIKA SISTEM TERKINI (LIVING CONTEXT)
   - Menangani redirect `302` Google Apps Script secara eksplisit (`POST` manual ➡️ baca header `Location` ➡️ `GET` bersih tanpa body POST) lengkap dengan diagnosis otomatis jika akses GAS belum `Anyone` atau `doPost` belum di-deploy ke `New version`.
   - Menambahkan dukungan tombol `Esc` penutup modal, detektor jaringan *offline/online*, pemulihan ikon panah tombol Login, serta default *Tanggal BPP* hari ini untuk input baru.
 
+### 10.6 Modernisasi UI/UX Kelas GovTech & 5 Fitur Inovasi Baru (Sprint 11)
+* **5 Peningkatan Frontend & UI Modern (`css.html`, `index.html`, `js_operator.html`, `js_monitoring_admin.html`):**
+  - **Panel Analitik Visual Admin:** Menambahkan 2 kolom analitik berbasis HTML/CSS murni (0 library berat) pada *Ringkasan Admin*: *Peringkat Kepatuhan NTPN 14 Cabang Dinas* (interaktif klik-untuk-filter ke Radar Kepatuhan) dan *Komposisi Realisasi Jenis Pajak BPP* (`PPN`, `PPh 21/22/23/4(2)`).
+  - **Responsive Mobile Card-Table (`< 640px`):** Kelas `.sajak-responsive-table` + atribut `data-label` mengubah tabel lebar menjadi kartu vertikal ramah smartphone.
+  - **Sticky Live Summary Bar:** Bilah ringkasan melayang di bawah Formulir Input Pajak menampilkan Jalur Belanja, Nilai Belanja, Pajak Setor, dan badge status *Tutup Buku* secara *real-time*.
+  - **Sticky Table Headers, Skeleton Shimmer, & Anti-FOUC Preconnect:** `.sajak-sticky-thead`, `.skeleton-shimmer`, aturan `.hidden` pra-render di `css.html`, serta `<link rel="preconnect">` di `index.html`.
+* **5 Fitur Inovasi Baru (`setup.gs`, `code.gs`, `js_core.html`, `js_operator.html`, `js_monitoring_admin.html`):**
+  - **Smart Duplicate Guard:** Deteksi otomatis duplikasi transaksi baik saat impor *BKU ARKAS* (`⚠️ Sudah Ada #NO`, otomatis tidak dicentang) maupun input satuan `simpanDataRekap` (status `duplicate_warning` dengan konfirmasi eksplisit `forceDuplicate: true`).
+  - **Notifikasi Internal Langsung ke Akun Sekolah (Admin & Cabdis ➡️ Sekolah):** Sheet non-destruktif **`Notifikasi Sekolah`** (8 kolom), API `sendSchoolNotification` (dengan validasi wilayah `isSchoolInCabdisScope_` untuk Cabdis), `getMyNotifications`, dan `markNotificationsRead` (terdaftar di whitelist `doPost`). Dilengkapi tombol **`🔔 Notifikasi`** per baris & **`🔔 Pengingat Massal`** pada Admin/Cabdis, serta **Lonceng Notifikasi + Badge Belum Dibaca + Kotak Masuk** pada akun sekolah/unit.
+  - **Kunci Periode Bulanan (*Tutup Buku Audit*):** API `getLockedPeriods` & `setLockedPeriods` tersimpan aman di `PropertiesService` (`SAJAK_LOCKED_PERIODS`). Memblokir tambah/edit/hapus transaksi oleh Operator/Unit pada bulan terkunci sementara tetap mengizinkan *Susul NTPN Massal* (`updateBatchNtpn`) dan akses penuh Admin.
+  - **QR & Hash Verifikasi Digital BPP:** `renderPrintBppDocument()` menyertakan segel *Verifikasi Digital SAJAK* dengan matriks QR vektor SVG murni + kode hash deterministik `SAJAK-<NPSN>-<PERIODE>-<HASH8>`.
+  - **Ekspor Kertas Kerja Bantu Coretax DJP (`📤 Bantu Coretax (.xls)`):** `exportCoretaxHelperExcel()` mengekspor rincian masa pajak, NITKU 22 digit, NPWP 16 digit, kode objek pajak Coretax, dan estimasi DPP dengan proteksi format teks Excel (`\@`).
+
+
 
 
 

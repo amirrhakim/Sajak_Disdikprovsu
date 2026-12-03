@@ -93,4 +93,110 @@
         background: #fef3c7;
         color: #92400e;
     }
+
+    /* Sprint 11: Anti-FOUC Pra-Render untuk Elemen Tersembunyi */
+    .hidden {
+        display: none !important;
+    }
+
+    /* Sprint 11: Sticky Table Header & Scrollable Table Container */
+    .sajak-table-scroll {
+        max-height: 70vh;
+        overflow-y: auto;
+        overflow-x: auto;
+    }
+
+    .sajak-sticky-thead thead th {
+        position: sticky;
+        top: 0;
+        z-index: 10;
+        background-color: #f8fafc;
+        box-shadow: 0 1px 0 #cbd5e1;
+    }
+
+    /* Sprint 11: Skeleton Shimmer Modern */
+    @keyframes sajakShimmer {
+        0% {
+            background-position: -400px 0;
+        }
+        100% {
+            background-position: 400px 0;
+        }
+    }
+
+    .skeleton-shimmer {
+        background: linear-gradient(90deg, #f1f5f9 25%, #e2e8f0 50%, #f1f5f9 75%);
+        background-size: 800px 100%;
+        animation: sajakShimmer 1.3s infinite linear;
+        border-radius: 0.5rem;
+    }
+
+    /* Sprint 11: Responsive Mobile Card-Table (< 640px) */
+    @media (max-width: 640px) {
+        .sajak-table-scroll {
+            max-height: none;
+            overflow-x: visible;
+        }
+
+        .sajak-responsive-table {
+            min-width: 100% !important;
+            display: block;
+        }
+
+        .sajak-responsive-table thead {
+            display: none;
+        }
+
+        .sajak-responsive-table tbody {
+            display: block;
+            padding: 0.5rem;
+        }
+
+        .sajak-responsive-table tbody tr {
+            display: block;
+            background: #ffffff;
+            border: 1px solid #e2e8f0;
+            border-radius: 0.875rem;
+            margin-bottom: 0.75rem;
+            padding: 0.5rem 0.75rem;
+            box-shadow: 0 1px 3px rgba(15, 23, 42, 0.05);
+        }
+
+        .sajak-responsive-table tbody td {
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-start;
+            gap: 0.75rem;
+            padding: 0.45rem 0.25rem !important;
+            border-bottom: 1px dashed #f1f5f9;
+            text-align: right !important;
+            max-width: 100% !important;
+            white-space: normal !important;
+        }
+
+        .sajak-responsive-table tbody td:last-child {
+            border-bottom: none;
+            justify-content: flex-end;
+            flex-wrap: wrap;
+            padding-top: 0.6rem !important;
+        }
+
+        .sajak-responsive-table tbody td[data-label]::before {
+            content: attr(data-label);
+            font-weight: 700;
+            font-size: 10px;
+            text-transform: uppercase;
+            letter-spacing: 0.03em;
+            color: #64748b;
+            text-align: left;
+            flex-shrink: 0;
+            padding-top: 2px;
+        }
+
+        .sajak-responsive-table tbody td[colspan] {
+            display: block !important;
+            text-align: center !important;
+            border-bottom: none;
+        }
+    }
 </style>

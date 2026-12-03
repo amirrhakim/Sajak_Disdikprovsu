@@ -37,7 +37,7 @@
 
         if ($('tbodyCabdisMonitoring')) {
             $('tbodyCabdisMonitoring').innerHTML =
-                '<tr><td colspan="7" class="py-16 text-center text-slate-500 font-medium">' +
+                '<tr><td colspan="8" class="py-16 text-center text-slate-500 font-medium">' +
                 '<div class="flex flex-col items-center justify-center gap-3">' +
                 '<div class="w-8 h-8 border-2 border-emerald-600 border-t-transparent rounded-full animate-spin"></div>' +
                 '<span class="font-semibold text-slate-700 text-sm">Menyiapkan daftar sekolah ' + escapeHtml(currentName) + '...</span>' +
@@ -55,7 +55,7 @@
                 showToast('Gagal memuat monitoring sekolah: ' + errMsg, 'error');
                 if ($('tbodyCabdisMonitoring')) {
                     $('tbodyCabdisMonitoring').innerHTML =
-                        '<tr><td colspan="7" class="py-8 text-center text-rose-500 font-medium">Gagal memuat data: ' +
+                        '<tr><td colspan="8" class="py-8 text-center text-rose-500 font-medium">Gagal memuat data: ' +
                         escapeHtml(errMsg) + '</td></tr>';
                 }
                 return;
@@ -105,7 +105,7 @@
             showToast('Gagal menghubungi server Cabdis: ' + errTxt, 'error');
             if ($('tbodyCabdisMonitoring')) {
                 $('tbodyCabdisMonitoring').innerHTML =
-                    '<tr><td colspan="7" class="py-8 text-center text-rose-500 font-medium">Koneksi gagal: ' +
+                    '<tr><td colspan="8" class="py-8 text-center text-rose-500 font-medium">Koneksi gagal: ' +
                     escapeHtml(errTxt) + '</td></tr>';
             }
         });
@@ -141,7 +141,7 @@
         tbody.innerHTML = '';
 
         if (!schools || schools.length === 0) {
-            tbody.innerHTML = '<tr><td colspan="7" class="py-12 text-center text-slate-400 text-xs">Tidak ada data sekolah binaan yang cocok dengan filter.</td></tr>';
+            tbody.innerHTML = '<tr><td colspan="8" class="py-12 text-center text-slate-400 text-xs">Tidak ada data sekolah binaan yang cocok dengan filter.</td></tr>';
             if ($('pageInfoCabdis')) $('pageInfoCabdis').textContent = 'Menampilkan 0 sekolah';
             return;
         }
@@ -193,9 +193,12 @@
 
             var tr = document.createElement('tr');
             tr.className = 'hover:bg-slate-50 transition-colors border-b border-slate-100';
+            var notifBtnCab = sc.npsn
+                ? '<button type="button" onclick="openSendNotificationModal(' + i + ', \'cabdis\')" class="px-2.5 py-1.5 bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 rounded-lg text-[11px] font-semibold cursor-pointer whitespace-nowrap" title="Kirim pengingat langsung ke akun sekolah">🔔 Notifikasi</button>'
+                : '<span class="text-[10px] text-slate-400 italic">NPSN kosong</span>';
             tr.innerHTML =
-                '<td class="py-3 px-3 font-semibold text-slate-700 text-center">' + (i + 1) + '</td>' +
-                '<td class="py-3 px-3">' +
+                '<td data-label="No" class="py-3 px-3 font-semibold text-slate-700 text-center">' + (i + 1) + '</td>' +
+                '<td data-label="Sekolah" class="py-3 px-3">' +
                 '<button type="button" onclick="openSchoolDetailModalByIndex(' + i + ', \'cabdis\')" class="text-left group cursor-pointer focus:outline-none w-full block">' +
                 '<div class="font-bold text-emerald-800 group-hover:text-emerald-600 group-hover:underline leading-snug flex items-center gap-1.5">' +
                 '<span>' + escapeHtml(sc.namaSekolah) + '</span>' +
@@ -203,11 +206,12 @@
                 '</div>' +
                 '<div class="text-[11px] text-slate-500 font-mono mt-0.5">NPSN: ' + escapeHtml(sc.npsn || '-') + '</div>' +
                 '</button></td>' +
-                '<td class="py-3 px-3 text-xs text-slate-600">' + escapeHtml(sc.kabKota || '-') + '</td>' +
-                '<td class="py-3 px-3">' + profHtml + '</td>' +
-                '<td class="py-3 px-3 text-right font-medium text-slate-800"><div>Rp ' + formatRibuan(sc.totalBelanja || 0) + '</div><div class="text-[10px] text-slate-500">' + (sc.totalTransaksi || 0) + ' Transaksi</div></td>' +
-                '<td class="py-3 px-3 text-right font-bold text-emerald-800">Rp ' + formatRibuan(sc.pajakLengkapNtpn || sc.nominalNtpn || 0) + '</td>' +
-                '<td class="py-3 px-3 text-center">' + statusCell + '</td>';
+                '<td data-label="Kab / Kota" class="py-3 px-3 text-xs text-slate-600">' + escapeHtml(sc.kabKota || '-') + '</td>' +
+                '<td data-label="Profil &amp; NITKU" class="py-3 px-3">' + profHtml + '</td>' +
+                '<td data-label="Belanja" class="py-3 px-3 text-right font-medium text-slate-800"><div>Rp ' + formatRibuan(sc.totalBelanja || 0) + '</div><div class="text-[10px] text-slate-500">' + (sc.totalTransaksi || 0) + ' Transaksi</div></td>' +
+                '<td data-label="Pajak NTPN" class="py-3 px-3 text-right font-bold text-emerald-800">Rp ' + formatRibuan(sc.pajakLengkapNtpn || sc.nominalNtpn || 0) + '</td>' +
+                '<td data-label="Kepatuhan" class="py-3 px-3 text-center">' + statusCell + '</td>' +
+                '<td data-label="Aksi" class="py-3 px-3 text-center">' + notifBtnCab + '</td>';
             tbody.appendChild(tr);
         }
 
@@ -431,9 +435,409 @@
             $('adminMetricUnit').textContent = (m.unitLengkap || 0) + ' / ' + (m.totalUnit || 0);
             $('adminMetricUnitLogin').textContent = (m.unitBelumLogin || 0) + ' unit belum login';
             $('adminMetricNeverLogin').textContent = m.sekolahBelumLogin || 0;
+            if (Array.isArray(res.lockedPeriods)) {
+                lockedPeriodsList = res.lockedPeriods.slice();
+                if (typeof updateLockedPeriodsBadge_ === 'function') updateLockedPeriodsBadge_();
+            }
+            renderAdminCabdisRanking(res.cabdisRanking || []);
+            renderAdminTaxBreakdown(res.taxBreakdown || [], m);
         }, function (err) {
             $('adminOverviewLoading').classList.add('hidden');
             showToast('Gagal memuat ringkasan admin: ' + (err && err.message ? err.message : String(err)), 'error');
+        });
+    }
+
+    /* ===================== SPRINT 11: PANEL ANALITIK VISUAL ADMIN ===================== */
+
+    function renderAdminCabdisRanking(list) {
+        var box = $('adminCabdisRankingBody');
+        if (!box) return;
+        if (!list || !list.length) {
+            box.innerHTML = '<div class="py-8 text-center text-xs text-slate-400">Belum ada data transaksi per Cabang Dinas.</div>';
+            return;
+        }
+        var html = '';
+        for (var i = 0; i < list.length; i++) {
+            var c = list[i];
+            var pct = Math.max(0, Math.min(100, Number(c.pctPaid || 0)));
+            var barColor = c.totalTx === 0 ? 'bg-slate-300' : (pct >= 90 ? 'bg-emerald-500' : (pct >= 60 ? 'bg-amber-500' : 'bg-rose-500'));
+            var pctColor = c.totalTx === 0 ? 'text-slate-400' : (pct >= 90 ? 'text-emerald-700' : (pct >= 60 ? 'text-amber-700' : 'text-rose-700'));
+            var medal = (c.totalTx > 0 && i === 0) ? '🥇' : ((c.totalTx > 0 && i === 1) ? '🥈' : ((c.totalTx > 0 && i === 2) ? '🥉' : ('#' + (i + 1))));
+            html +=
+                '<button type="button" onclick="filterRadarByCabdis(\'' + escapeHtml(c.name) + '\')" ' +
+                'class="w-full text-left group px-3 py-2 rounded-xl border border-slate-100 hover:border-emerald-300 hover:bg-emerald-50/50 transition-all cursor-pointer" title="Buka Radar Kepatuhan ' + escapeHtml(c.name) + '">' +
+                '<div class="flex items-center justify-between gap-2 text-xs">' +
+                '<div class="flex items-center gap-2 min-w-0">' +
+                '<span class="w-7 text-center font-bold text-slate-500 shrink-0">' + medal + '</span>' +
+                '<span class="font-semibold text-slate-800 group-hover:text-emerald-800 truncate">' + escapeHtml(c.name) + '</span>' +
+                '</div>' +
+                '<div class="flex items-center gap-2 shrink-0">' +
+                (c.pendingTx > 0 ? '<span class="text-[10px] font-semibold text-rose-600">' + c.pendingTx + ' blm NTPN</span>' : '') +
+                '<span class="font-extrabold ' + pctColor + '">' + (c.totalTx === 0 ? '—' : pct + '%') + '</span>' +
+                '</div></div>' +
+                '<div class="mt-1.5 ml-9 h-2 bg-slate-100 rounded-full overflow-hidden">' +
+                '<div class="h-full ' + barColor + ' rounded-full transition-all" style="width:' + (c.totalTx === 0 ? 0 : pct) + '%"></div>' +
+                '</div>' +
+                '<div class="ml-9 mt-1 text-[10px] text-slate-500">' + c.totalTx + ' transaksi • Pajak Rp ' + formatRibuan(c.totalPajak) + ' • Ber-NTPN Rp ' + formatRibuan(c.paidPajak) + '</div>' +
+                '</button>';
+        }
+        box.innerHTML = html;
+    }
+
+    function renderAdminTaxBreakdown(list, metrics) {
+        var box = $('adminTaxBreakdownBody');
+        var ratioBadge = $('adminTaxPaidRatioBadge');
+        metrics = metrics || {};
+        var totalPajak = Number(metrics.totalPajakSetor || 0);
+        var paidPajak = Number(metrics.nominalNtpn || 0);
+        if (ratioBadge) {
+            var ratio = totalPajak > 0 ? Math.round((paidPajak / totalPajak) * 100) : 0;
+            ratioBadge.textContent = ratio + '% Ber-NTPN';
+            ratioBadge.className = 'px-2.5 py-1 rounded-full text-[11px] font-bold ' +
+                (ratio >= 90 ? 'bg-emerald-100 text-emerald-800' : (ratio >= 60 ? 'bg-amber-100 text-amber-800' : 'bg-rose-100 text-rose-800'));
+        }
+        if (!box) return;
+        if (!list || !list.length) {
+            box.innerHTML = '<div class="py-8 text-center text-xs text-slate-400">Belum ada data komposisi pajak.</div>';
+            return;
+        }
+        var colors = {
+            'PPN': 'bg-indigo-500',
+            'PPh Pasal 21': 'bg-sky-500',
+            'PPh Pasal 22': 'bg-emerald-500',
+            'PPh Pasal 23': 'bg-amber-500',
+            'PPh Pasal 4(2)': 'bg-rose-500'
+        };
+        var html = '';
+        for (var i = 0; i < list.length; i++) {
+            var t = list[i];
+            var pct = Math.max(0, Math.min(100, Number(t.pct || 0)));
+            html +=
+                '<div>' +
+                '<div class="flex items-center justify-between text-xs mb-1">' +
+                '<span class="font-semibold text-slate-800 flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full ' + (colors[t.jenis] || 'bg-slate-400') + '"></span>' + escapeHtml(t.jenis) + '</span>' +
+                '<span class="font-bold text-slate-900">Rp ' + formatRibuan(t.nominal) + ' <span class="text-slate-400 font-medium">(' + pct + '%)</span></span>' +
+                '</div>' +
+                '<div class="h-2.5 bg-slate-100 rounded-full overflow-hidden"><div class="h-full ' + (colors[t.jenis] || 'bg-slate-400') + ' rounded-full" style="width:' + pct + '%"></div></div>' +
+                '<div class="text-[10px] text-slate-500 mt-0.5">' + (t.count || 0) + ' transaksi • Ber-NTPN Rp ' + formatRibuan(t.paidNominal || 0) + '</div>' +
+                '</div>';
+        }
+        box.innerHTML = html;
+    }
+
+    function filterRadarByCabdis(cabName) {
+        switchAdminTab('schools');
+        if ($('adminSchoolCabdin')) {
+            setSelectValue('adminSchoolCabdin', cabName);
+            updateSmartKabKotaFilter(cabName, 'adminSchoolKabKota', '');
+            if ($('adminSchoolKabKota')) $('adminSchoolKabKota').value = '';
+        }
+        loadAdminSchools(true);
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    /* ===================== SPRINT 11: KIRIM NOTIFIKASI KE AKUN SEKOLAH (ADMIN & CABDIS) ===================== */
+
+    var sendNotifState = { targets: [], source: '', school: null };
+
+    function buildNotifTemplate_(type, school, isBulk) {
+        var senderName = (sessionData && sessionData.role === 'ADMIN')
+            ? 'Admin Pajak Dinas Pendidikan Provinsi Sumatera Utara'
+            : ((sessionData && sessionData.operator && sessionData.operator.namaOperator) || 'Cabang Dinas Pendidikan');
+        var namaSek = (!isBulk && school && school.namaSekolah) ? school.namaSekolah : 'Bapak/Ibu Operator & Bendahara Satuan Pendidikan';
+        var t = type;
+        if (t === 'AUTO') {
+            if (!isBulk && school) {
+                var unpaid = Number(school.transaksiBelumNtpn || 0);
+                var profOk = !!(school.isProfileComplete || school.status === 'LENGKAP' || school.statusProfil === 'Sudah Lengkap');
+                t = unpaid > 0 ? 'NTPN' : (!profOk ? 'PROFIL' : 'REKON');
+            } else {
+                t = 'NTPN';
+            }
+        }
+
+        if (t === 'NTPN') {
+            var detail = '';
+            if (!isBulk && school) {
+                var unpaidTx = Number(school.transaksiBelumNtpn || 0);
+                var unpaidNom = Number(school.pajakBelumNtpn || school.nominalBelumNtpn || 0);
+                if (unpaidTx > 0 || unpaidNom > 0) {
+                    detail = '\n\nBerdasarkan data SAJAK, terdapat ' + unpaidTx + ' transaksi dengan nilai pajak sekitar Rp ' + formatRibuan(unpaidNom) + ' yang belum dilengkapi NTPN.';
+                }
+            }
+            return {
+                judul: 'Pengingat Penyelesaian Setor Pajak & Input NTPN',
+                pesan: 'Yth. ' + namaSek + ',' + detail +
+                    '\n\nMohon segera menyelesaikan penyetoran pajak atas belanja yang telah dipungut/dipotong dan melengkapi NTPN melalui menu Riwayat Pajak > Susul NTPN Massal pada aplikasi SAJAK.' +
+                    '\n\nTerima kasih atas kerja sama dan ketertibannya.\n— ' + senderName
+            };
+        }
+        if (t === 'PROFIL') {
+            return {
+                judul: 'Pengingat Kelengkapan Profil & NITKU Coretax',
+                pesan: 'Yth. ' + namaSek + ',\n\nProfil satuan pendidikan Anda pada aplikasi SAJAK belum lengkap. Mohon segera melengkapi data Kepala Sekolah, Bendahara (Nama & NIK 16 digit), serta Nomor Sub Unit / NITKU Coretax 22 digit melalui menu Profil Sekolah.' +
+                    '\n\nData ini wajib untuk penerbitan bukti potong pada sistem Coretax DJP.\n— ' + senderName
+            };
+        }
+        if (t === 'REKON') {
+            return {
+                judul: 'Pengingat Rekonsiliasi BPP Bulanan & Persiapan Tutup Buku',
+                pesan: 'Yth. ' + namaSek + ',\n\nMenjelang Tutup Buku periode pelaporan, mohon memastikan seluruh transaksi belanja bulan berjalan telah diinput lengkap di SAJAK, dicocokkan dengan BKU ARKAS/SIPD, dan Buku Pembantu Pajak (BPP) Bulanan telah dicetak serta ditandatangani.' +
+                    '\n\nSetelah periode dikunci, perubahan data hanya dapat dilakukan melalui Admin Dinas.\n— ' + senderName
+            };
+        }
+        return { judul: '', pesan: '' };
+    }
+
+    function applyNotificationTemplate(type) {
+        if (type === 'CUSTOM') {
+            if ($('sendNotifJudul')) $('sendNotifJudul').value = '';
+            if ($('sendNotifPesan')) $('sendNotifPesan').value = '';
+            if ($('sendNotifJudul')) $('sendNotifJudul').focus();
+            return;
+        }
+        var isBulk = sendNotifState.targets.length > 1 || !sendNotifState.school;
+        var tpl = buildNotifTemplate_(type, sendNotifState.school, isBulk);
+        if ($('sendNotifJudul')) $('sendNotifJudul').value = tpl.judul;
+        if ($('sendNotifPesan')) $('sendNotifPesan').value = tpl.pesan;
+    }
+
+    function showSendNotificationModal_(targets, school, source, infoTitle, infoSub) {
+        sendNotifState = { targets: targets, source: source, school: school };
+        if ($('sendNotifTargetInfo')) $('sendNotifTargetInfo').textContent = infoTitle;
+        if ($('sendNotifTargetSub')) $('sendNotifTargetSub').textContent = infoSub || '';
+        if ($('sendNotifSenderBadge')) {
+            $('sendNotifSenderBadge').textContent = (sessionData && sessionData.role === 'ADMIN')
+                ? 'Dikirim sebagai: Admin Provinsi • Muncul di lonceng akun sekolah'
+                : 'Dikirim sebagai: ' + ((sessionData && sessionData.operator && sessionData.operator.namaOperator) || 'Cabang Dinas') + ' • Muncul di lonceng akun sekolah';
+        }
+        if ($('sendNotifTemplate')) $('sendNotifTemplate').value = 'AUTO';
+        applyNotificationTemplate('AUTO');
+        if ($('modalSendNotification')) $('modalSendNotification').classList.remove('hidden');
+    }
+
+    function openSendNotificationModal(idx, source) {
+        var school = null;
+        if (source === 'cabdis') {
+            school = (cabdisFilteredSchools && cabdisFilteredSchools[idx]) ? cabdisFilteredSchools[idx] : cabdisSchoolsList[idx];
+        } else {
+            school = currentAdminSchoolsList ? currentAdminSchoolsList[idx] : null;
+        }
+        openSendNotificationForSchool_(school, source);
+    }
+
+    function openSendNotificationForSchool_(school, source) {
+        if (!school || !school.npsn) {
+            showToast('Akun ini belum memiliki NPSN/Kode Unit sehingga belum dapat menerima notifikasi.', 'warning');
+            return;
+        }
+        showSendNotificationModal_(
+            [{ npsn: String(school.npsn), namaSekolah: school.namaSekolah || '', cabangDinas: school.cabangDinas || '', kabKota: school.kabKota || '' }],
+            school,
+            source,
+            school.namaSekolah || school.npsn,
+            'NPSN/Kode: ' + school.npsn + (school.kabKota ? ' • ' + school.kabKota : '')
+        );
+    }
+
+    function openSendNotifFromDetailModal() {
+        if (!currentDetailModalSchool) return;
+        var src = (sessionData && sessionData.role === 'ADMIN') ? 'admin' : 'cabdis';
+        if (typeof closeSchoolDetailModal === 'function') closeSchoolDetailModal();
+        openSendNotificationForSchool_(currentDetailModalSchool, src);
+    }
+
+    function isSchoolNonCompliant_(s) {
+        if (!s || !s.npsn) return false;
+        var profOk = !!(s.isProfileComplete || s.status === 'LENGKAP' || s.statusProfil === 'Sudah Lengkap');
+        if (s.statusCode) return s.statusCode !== 'MEMENUHI_SYARAT';
+        return !profOk || Number(s.transaksiBelumNtpn || 0) > 0;
+    }
+
+    function openBulkNotificationModal(source) {
+        if (source === 'cabdis') {
+            var srcList = (cabdisFilteredSchools && cabdisFilteredSchools.length) ? cabdisFilteredSchools : cabdisSchoolsList;
+            var targets = (srcList || []).filter(isSchoolNonCompliant_).map(function (s) {
+                return { npsn: String(s.npsn), namaSekolah: s.namaSekolah || '', cabangDinas: s.cabangDinas || '', kabKota: s.kabKota || '' };
+            });
+            if (!targets.length) {
+                showToast('Seluruh sekolah binaan pada filter ini sudah tertib (Memenuhi Syarat). Tidak ada penerima pengingat.', 'info');
+                return;
+            }
+            showSendNotificationModal_(targets.slice(0, 250), null, 'cabdis',
+                targets.length + ' sekolah binaan belum tertib',
+                'Penerima diambil dari daftar terfilter (status selain "Memenuhi Syarat")' + (targets.length > 250 ? ' • dibatasi 250 akun pertama' : ''));
+            return;
+        }
+
+        if (!sessionData || sessionData.role !== 'ADMIN') return;
+        var q = String($('adminSchoolSearch') ? $('adminSchoolSearch').value : '').trim();
+        var cab = String($('adminSchoolCabdin') ? $('adminSchoolCabdin').value : '');
+        var kab = String($('adminSchoolKabKota') ? $('adminSchoolKabKota').value : '');
+        var stat = String($('adminSchoolStatus') ? $('adminSchoolStatus').value : '');
+        var tipe = String($('adminSchoolTipe') ? $('adminSchoolTipe').value : '');
+        showToast('Menyusun daftar penerima pengingat massal...', 'info');
+        callGasServer_('getAdminSchools', [String(sessionData.sessionToken), 1, -1, q, cab, stat, tipe, kab], function (res) {
+            if (!res || res.status !== 'success') {
+                showToast((res && res.message) || 'Gagal menyusun daftar penerima.', 'error');
+                return;
+            }
+            var all = res.items || [];
+            var tg = all.filter(isSchoolNonCompliant_).map(function (s) {
+                return { npsn: String(s.npsn), namaSekolah: s.namaSekolah || '' };
+            });
+            if (!tg.length) {
+                showToast('Seluruh sekolah/unit pada filter ini sudah tertib. Tidak ada penerima pengingat.', 'info');
+                return;
+            }
+            showSendNotificationModal_(tg.slice(0, 250), null, 'admin',
+                tg.length + ' sekolah/unit belum tertib' + (cab ? ' • ' + cab : ''),
+                'Kriteria: profil/Coretax belum lengkap atau masih ada pajak belum NTPN' + (tg.length > 250 ? ' • dibatasi 250 akun pertama (persempit filter untuk sisanya)' : ''));
+        }, function (err) {
+            showToast('Gagal menyusun daftar penerima: ' + (err && err.message ? err.message : String(err)), 'error');
+        });
+    }
+
+    function closeSendNotificationModal() {
+        if ($('modalSendNotification')) $('modalSendNotification').classList.add('hidden');
+    }
+
+    function submitSendNotification() {
+        if (!sessionData || !sessionData.sessionToken) return;
+        var judul = String($('sendNotifJudul') ? $('sendNotifJudul').value : '').trim();
+        var pesan = String($('sendNotifPesan') ? $('sendNotifPesan').value : '').trim();
+        if (!judul || !pesan) {
+            showToast('Judul dan isi pesan pengingat wajib diisi.', 'warning');
+            return;
+        }
+        if (!sendNotifState.targets.length) {
+            showToast('Tidak ada akun penerima notifikasi.', 'warning');
+            return;
+        }
+        var btn = $('btnSubmitSendNotif');
+        if (btn) {
+            btn.disabled = true;
+            btn.innerHTML = '<span class="spinner"></span><span> Mengirim...</span>';
+        }
+        var restoreBtn = function () {
+            if (btn) {
+                btn.disabled = false;
+                btn.innerHTML = '<span>🔔 Kirim ke Akun Sekolah</span>';
+            }
+        };
+        callGasServer_('sendSchoolNotification', [String(sessionData.sessionToken), { targets: sendNotifState.targets, judul: judul, pesan: pesan }], function (res) {
+            restoreBtn();
+            if (!res || res.status !== 'success') {
+                showToast((res && res.message) || 'Gagal mengirim notifikasi.', 'error');
+                return;
+            }
+            closeSendNotificationModal();
+            showToast(res.message || ('Notifikasi terkirim ke ' + (res.sentCount || 0) + ' akun.'), 'success');
+        }, function (err) {
+            restoreBtn();
+            showToast('Gagal mengirim notifikasi: ' + (err && err.message ? err.message : String(err)), 'error');
+        });
+    }
+
+    /* ===================== SPRINT 11: KUNCI PERIODE / TUTUP BUKU AUDIT (ADMIN) ===================== */
+
+    var periodLockDraft = [];
+
+    function openPeriodLockModal() {
+        if (!sessionData || sessionData.role !== 'ADMIN') return;
+        periodLockDraft = (lockedPeriodsList || []).slice();
+        if ($('periodLockYear')) {
+            var curYear = String(new Date().getFullYear());
+            var sel = $('periodLockYear');
+            var hasYear = false;
+            for (var i = 0; i < sel.options.length; i++) {
+                if (sel.options[i].value === curYear) hasYear = true;
+            }
+            if (hasYear) sel.value = curYear;
+        }
+        renderPeriodLockGrid();
+        if ($('modalPeriodLock')) $('modalPeriodLock').classList.remove('hidden');
+        callGasServer_('getLockedPeriods', [String(sessionData.sessionToken)], function (res) {
+            if (res && res.status === 'success' && Array.isArray(res.lockedPeriods)) {
+                periodLockDraft = res.lockedPeriods.slice();
+                renderPeriodLockGrid();
+            }
+        }, function () {});
+    }
+
+    function closePeriodLockModal() {
+        if ($('modalPeriodLock')) $('modalPeriodLock').classList.add('hidden');
+    }
+
+    function renderPeriodLockGrid() {
+        var grid = $('periodLockGrid');
+        if (!grid) return;
+        var year = $('periodLockYear') ? $('periodLockYear').value : '2026';
+        var html = '';
+        var keys = ['01', '02', '03', '04', '05', '06', '07', '08', '09', '10', '11', '12'];
+        for (var i = 0; i < keys.length; i++) {
+            var ym = year + '-' + keys[i];
+            var locked = periodLockDraft.indexOf(ym) !== -1;
+            html +=
+                '<button type="button" onclick="togglePeriodMonthUi(\'' + ym + '\')" class="p-3 rounded-2xl border-2 text-left transition-all cursor-pointer ' +
+                (locked ? 'border-amber-500 bg-amber-50 shadow-sm' : 'border-slate-200 bg-white hover:border-emerald-300') + '">' +
+                '<div class="text-sm font-bold ' + (locked ? 'text-amber-900' : 'text-slate-800') + '">' + (BULAN_NAMES_ID[keys[i]] || keys[i]) + '</div>' +
+                '<div class="text-[11px] font-semibold mt-0.5 ' + (locked ? 'text-amber-700' : 'text-emerald-700') + '">' + (locked ? '🔒 Terkunci' : '🔓 Terbuka') + '</div>' +
+                '</button>';
+        }
+        grid.innerHTML = html;
+        if ($('periodLockSummaryText')) {
+            $('periodLockSummaryText').textContent = periodLockDraft.length + ' periode terkunci (seluruh tahun)';
+        }
+    }
+
+    function togglePeriodMonthUi(ym) {
+        var idx = periodLockDraft.indexOf(ym);
+        if (idx === -1) periodLockDraft.push(ym);
+        else periodLockDraft.splice(idx, 1);
+        periodLockDraft.sort();
+        renderPeriodLockGrid();
+    }
+
+    function setPeriodYearAll(lockAll) {
+        var year = $('periodLockYear') ? $('periodLockYear').value : '2026';
+        var keys = ['01', '02', '03', '04', '05', '06', '07', '08', '09', '10', '11', '12'];
+        for (var i = 0; i < keys.length; i++) {
+            var ym = year + '-' + keys[i];
+            var idx = periodLockDraft.indexOf(ym);
+            if (lockAll && idx === -1) periodLockDraft.push(ym);
+            if (!lockAll && idx !== -1) periodLockDraft.splice(idx, 1);
+        }
+        periodLockDraft.sort();
+        renderPeriodLockGrid();
+    }
+
+    function savePeriodLockSettings() {
+        if (!sessionData || sessionData.role !== 'ADMIN') return;
+        var btn = $('btnSavePeriodLock');
+        if (btn) {
+            btn.disabled = true;
+            btn.innerHTML = '<span class="spinner"></span> Menyimpan...';
+        }
+        callGasServer_('setLockedPeriods', [String(sessionData.sessionToken), periodLockDraft.slice()], function (res) {
+            if (btn) {
+                btn.disabled = false;
+                btn.innerHTML = '💾 Simpan Tutup Buku';
+            }
+            if (!res || res.status !== 'success') {
+                showToast((res && res.message) || 'Gagal menyimpan pengaturan Tutup Buku.', 'error');
+                return;
+            }
+            lockedPeriodsList = (res.lockedPeriods || []).slice();
+            if (typeof updateLockedPeriodsBadge_ === 'function') updateLockedPeriodsBadge_();
+            closePeriodLockModal();
+            showToast(res.message || 'Pengaturan Tutup Buku tersimpan.', 'success');
+        }, function (err) {
+            if (btn) {
+                btn.disabled = false;
+                btn.innerHTML = '💾 Simpan Tutup Buku';
+            }
+            showToast('Gagal menyimpan Tutup Buku: ' + (err && err.message ? err.message : String(err)), 'error');
         });
     }
 
@@ -813,16 +1217,16 @@
                 var isChecked = !!selectedAdminTxMap[selKey];
                 if (isChecked) tr.className = 'bg-rose-50/50 hover:bg-rose-50 transition-colors';
                 tr.innerHTML =
-                    '<td class="p-3 text-center">' +
+                    '<td data-label="Pilih" class="p-3 text-center">' +
                     '<input type="checkbox" class="admin-tx-cb rounded border-slate-300 text-rose-600 focus:ring-rose-500 cursor-pointer" data-key="' + escapeHtml(selKey) + '" data-rowidx="' + escapeHtml(item.rowIdx) + '" data-no="' + escapeHtml(item.no) + '" data-npsn="' + escapeHtml(item.npsn) + '" data-sekolah="' + escapeHtml(item.namaSekolah || '') + '"' + (isChecked ? ' checked' : '') + ' onchange="onAdminTxCheckboxChange(this)">' +
                     '</td>' +
-                    '<td class="p-3"><strong>' + escapeHtml(item.namaSekolah) + '</strong>' + entBadge + '<div class="text-slate-500 text-[11px]">' + escapeHtml(item.npsn) + ' • ' + escapeHtml(item.cabangDinas) + '</div></td>' +
-                    '<td class="p-3">' + escapeHtml(item.bppTanggal || '-') + '<div class="text-slate-500 text-[11px]">' + escapeHtml(item.sumberDana || '-') + '</div></td>' +
-                    '<td class="p-3 max-w-xs"><strong class="line-clamp-2">' + escapeHtml(item.uraianKegiatan) + '</strong><div class="text-slate-500 text-[11px]">' + escapeHtml(item.namaPerusahaan) + '</div></td>' +
-                    '<td class="p-3"><span class="px-2 py-0.5 bg-slate-100 text-slate-700 rounded text-xs font-semibold">' + escapeHtml(item.bppJenisPajak) + '</span><div class="text-slate-500 text-[11px] mt-0.5">' + escapeHtml(item.jenisPajakRincian) + '</div></td>' +
-                    '<td class="p-3 text-right whitespace-nowrap"><div class="text-slate-600">Rp ' + formatRibuan(item.nilaiBelanja) + '</div><div class="font-bold text-emerald-800 text-sm">Rp ' + formatRibuan(item.nilaiPajakSetor) + '</div></td>' +
-                    '<td class="p-3 font-mono text-xs">' + billingColHtml + '</td>' +
-                    '<td class="p-3 text-center whitespace-nowrap space-x-1">' +
+                    '<td data-label="Sekolah / Unit" class="p-3"><strong>' + escapeHtml(item.namaSekolah) + '</strong>' + entBadge + '<div class="text-slate-500 text-[11px]">' + escapeHtml(item.npsn) + ' • ' + escapeHtml(item.cabangDinas) + '</div></td>' +
+                    '<td data-label="Tanggal / Dana" class="p-3">' + escapeHtml(item.bppTanggal || '-') + '<div class="text-slate-500 text-[11px]">' + escapeHtml(item.sumberDana || '-') + '</div></td>' +
+                    '<td data-label="Uraian / Rekanan" class="p-3 max-w-xs"><strong class="line-clamp-2">' + escapeHtml(item.uraianKegiatan) + '</strong><div class="text-slate-500 text-[11px]">' + escapeHtml(item.namaPerusahaan) + '</div></td>' +
+                    '<td data-label="Jenis Pajak" class="p-3"><span class="px-2 py-0.5 bg-slate-100 text-slate-700 rounded text-xs font-semibold">' + escapeHtml(item.bppJenisPajak) + '</span><div class="text-slate-500 text-[11px] mt-0.5">' + escapeHtml(item.jenisPajakRincian) + '</div></td>' +
+                    '<td data-label="Belanja / Pajak" class="p-3 text-right whitespace-nowrap"><div class="text-slate-600">Rp ' + formatRibuan(item.nilaiBelanja) + '</div><div class="font-bold text-emerald-800 text-sm">Rp ' + formatRibuan(item.nilaiPajakSetor) + '</div></td>' +
+                    '<td data-label="Billing / NTPN" class="p-3 font-mono text-xs">' + billingColHtml + '</td>' +
+                    '<td data-label="Aksi" class="p-3 text-center whitespace-nowrap space-x-1">' +
                     (item.linkBukti ? '<a href="' + escapeHtml(item.linkBukti) + '" target="_blank" rel="noopener noreferrer" class="px-2 py-1 bg-emerald-100 text-emerald-800 rounded-lg font-medium inline-block hover:bg-emerald-200" title="Buka Link Dokumen">🔗 Dokumen</a>' : '') +
                     '<button type="button" onclick="startAdminEdit(' + i + ')" class="px-2 py-1 bg-amber-100 text-amber-900 rounded-lg hover:bg-amber-200 font-medium cursor-pointer">Edit</button>' +
                     '<button type="button" onclick="deleteAdminTransaction(' + i + ')" class="px-2 py-1 bg-rose-100 text-rose-800 rounded-lg hover:bg-rose-200 font-medium cursor-pointer">Hapus</button>' +
@@ -1088,6 +1492,7 @@
                 if (k === 'status') {
                     if (display === 'LENGKAP') display = 'Lengkap';
                     else if (display === 'BELUM_LENGKAP') display = 'Belum Lengkap';
+                    else if (display === 'BELUM_NTPN') display = 'Ada Pajak Belum NTPN';
                     else if (display === 'BELUM_LOGIN') display = 'Belum Login';
                 }
                 active.push({ key: k, label: LABELS[k] || k, val: display });
@@ -1137,7 +1542,7 @@
         var body = $('adminSchoolBody');
         if (body) {
             body.innerHTML =
-                '<tr><td colspan="6" class="py-14 text-center text-slate-500">' +
+                '<tr><td colspan="7" class="py-14 text-center text-slate-500">' +
                 '<div class="flex flex-col items-center justify-center gap-3">' +
                 '<div class="w-8 h-8 border-3 border-emerald-600 border-t-transparent rounded-full animate-spin"></div>' +
                 '<span class="text-xs font-semibold text-slate-700">Menyaring data radar kepatuhan...</span>' +
@@ -1157,7 +1562,7 @@
                 var errMsg = res && res.message ? res.message : 'Gagal memuat radar kepatuhan.';
                 showToast(errMsg, 'error');
                 if (body) {
-                    body.innerHTML = '<tr><td colspan="6" class="p-8 text-center text-rose-500 font-medium">Gagal memuat data: ' + escapeHtml(errMsg) + '</td></tr>';
+                    body.innerHTML = '<tr><td colspan="7" class="p-8 text-center text-rose-500 font-medium">Gagal memuat data: ' + escapeHtml(errMsg) + '</td></tr>';
                 }
                 return;
             }
@@ -1165,7 +1570,7 @@
             if (body) body.innerHTML = '';
             currentAdminSchoolsList = res.items || [];
             if (!res.items.length) {
-                if (body) body.innerHTML = '<tr><td colspan="6" class="p-8 text-center text-slate-400">Tidak ada data yang sesuai filter.</td></tr>';
+                if (body) body.innerHTML = '<tr><td colspan="7" class="p-8 text-center text-slate-400">Tidak ada data yang sesuai filter.</td></tr>';
             }
             for (var i = 0; i < res.items.length; i++) {
                 var item = res.items[i];
@@ -1173,8 +1578,14 @@
                     ? ' <span class="px-1.5 py-0.5 bg-indigo-100 text-indigo-800 rounded text-[10px] font-semibold">UNIT DINAS</span>'
                     : '';
                 var tr = document.createElement('tr');
+                var notifBtnAdm = item.npsn
+                    ? '<button type="button" onclick="openSendNotificationModal(' + i + ', \'admin\')" class="px-2.5 py-1.5 bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 rounded-lg text-[11px] font-semibold cursor-pointer whitespace-nowrap" title="Kirim pengingat langsung ke akun ini">🔔 Notifikasi</button>'
+                    : '<span class="text-[10px] text-slate-400 italic">NPSN kosong</span>';
+                var unpaidInfo = (item.transaksiBelumNtpn > 0)
+                    ? '<div class="text-rose-600 text-[10px] font-semibold">' + item.transaksiBelumNtpn + ' tx belum NTPN</div>'
+                    : '';
                 tr.innerHTML =
-                    '<td class="p-3">' +
+                    '<td data-label="Nama / NPSN" class="p-3">' +
                     '<button type="button" onclick="openSchoolDetailModalByIndex(' + i + ', \'admin\')" class="text-left group cursor-pointer focus:outline-none w-full block">' +
                     '<div class="font-bold text-slate-900 group-hover:text-emerald-700 group-hover:underline flex items-center gap-1.5 leading-snug">' +
                     '<span>' + escapeHtml(item.namaSekolah) + '</span>' + badge +
@@ -1182,11 +1593,12 @@
                     '</div>' +
                     '<div class="text-slate-500 font-mono text-[11px] mt-0.5">' + escapeHtml(item.npsn || 'NPSN belum tersedia') + '</div>' +
                     '</button></td>' +
-                    '<td class="p-3">' + escapeHtml(item.cabangDinas || '-') + '<div class="text-slate-500">' + escapeHtml(item.kabKota || '-') + '</div></td>' +
-                    '<td class="p-3"><span class="' + (item.status === 'LENGKAP' ? 'text-emerald-700 font-semibold' : 'text-amber-700') + '">' + (item.status === 'LENGKAP' ? 'Profil &amp; Coretax lengkap' : 'Profil/Coretax belum lengkap') + '</span><div class="text-slate-500">' + (item.pernahLogin ? 'Pernah login' : 'Belum pernah login') + '</div></td>' +
-                    '<td class="p-3"><div>' + escapeHtml(item.pejabat1Label) + ': ' + escapeHtml(item.pejabat1 || '-') + ' <span class="text-slate-500">' + escapeHtml(item.pejabat1Id) + '</span></div><div>' + escapeHtml(item.pejabat2Label) + ': ' + escapeHtml(item.pejabat2 || '-') + ' <span class="text-slate-500">' + escapeHtml(item.pejabat2Id) + '</span></div></td>' +
-                    '<td class="p-3 text-right">' + (item.totalTransaksi || 0) + '</td>' +
-                    '<td class="p-3 text-right">Rp ' + formatRibuan(item.totalNominal) + '<div class="text-emerald-700">NTPN: Rp ' + formatRibuan(item.nominalDenganNtpn) + '</div></td>';
+                    '<td data-label="Cabdis / Wilayah" class="p-3">' + escapeHtml(item.cabangDinas || '-') + '<div class="text-slate-500">' + escapeHtml(item.kabKota || '-') + '</div></td>' +
+                    '<td data-label="Profil / Login" class="p-3"><span class="' + (item.status === 'LENGKAP' ? 'text-emerald-700 font-semibold' : 'text-amber-700') + '">' + (item.status === 'LENGKAP' ? 'Profil &amp; Coretax lengkap' : 'Profil/Coretax belum lengkap') + '</span><div class="text-slate-500">' + (item.pernahLogin ? 'Pernah login' : 'Belum pernah login') + '</div></td>' +
+                    '<td data-label="Pejabat" class="p-3"><div>' + escapeHtml(item.pejabat1Label) + ': ' + escapeHtml(item.pejabat1 || '-') + ' <span class="text-slate-500">' + escapeHtml(item.pejabat1Id) + '</span></div><div>' + escapeHtml(item.pejabat2Label) + ': ' + escapeHtml(item.pejabat2 || '-') + ' <span class="text-slate-500">' + escapeHtml(item.pejabat2Id) + '</span></div></td>' +
+                    '<td data-label="Transaksi" class="p-3 text-right">' + (item.totalTransaksi || 0) + unpaidInfo + '</td>' +
+                    '<td data-label="Pajak / NTPN" class="p-3 text-right">Rp ' + formatRibuan(item.totalNominal) + '<div class="text-emerald-700">NTPN: Rp ' + formatRibuan(item.nominalDenganNtpn) + '</div></td>' +
+                    '<td data-label="Aksi" class="p-3 text-center">' + notifBtnAdm + '</td>';
                 body.appendChild(tr);
             }
             $('adminSchoolPageInfo').textContent = 'Halaman ' + res.currentPage + ' dari ' + res.totalPages + ' (' + res.totalItems + ' data)';

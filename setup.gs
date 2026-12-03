@@ -199,6 +199,25 @@ function setupDatabase() {
       if (sheetMaster.getFrozenRows() < 1) sheetMaster.setFrozenRows(1);
     }
 
+    // 4b. Tab Notifikasi Sekolah (8 Kolom: A s/d H) — Sistem Pengingat Langsung Admin & Cabdis ke Akun Sekolah
+    var sheetNotif = ss.getSheetByName('Notifikasi Sekolah');
+    var headersNotif = [
+      'ID', 'WAKTU', 'NPSN TUJUAN', 'PENGIRIM ROLE', 'PENGIRIM NAMA', 'JUDUL', 'PESAN', 'STATUS BACA'
+    ];
+    if (!sheetNotif) {
+      sheetNotif = ss.insertSheet('Notifikasi Sekolah');
+      setupEnsureColumns_(sheetNotif, headersNotif.length);
+      sheetNotif.getRange(1, 1, 1, headersNotif.length).setValues([headersNotif]);
+      setupStyleHeader_(sheetNotif.getRange(1, 1, 1, headersNotif.length));
+      sheetNotif.setFrozenRows(1);
+    } else {
+      setupEnsureColumns_(sheetNotif, headersNotif.length);
+      for (var nf = 0; nf < headersNotif.length; nf++) {
+        setupHeaderCell_(sheetNotif, nf + 1, headersNotif[nf]);
+      }
+      if (sheetNotif.getFrozenRows() < 1) sheetNotif.setFrozenRows(1);
+    }
+
     // 5. Bersihkan seluruh cache Master Data agar perubahan langsung sinkron
     clearSetupMasterCache_();
 

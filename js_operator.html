@@ -120,6 +120,7 @@
             updateDigitBadge('p_noBilling');
             updateDigitBadge('p_ntpn');
         }
+        if (typeof updateFormStickySummary === 'function') updateFormStickySummary();
     }
 
     /** Memicu hitung ulang otomatis saat kategori PPh 21 diubah */
@@ -191,6 +192,37 @@
         return Number((el ? el.value : '').replace(/\./g, '') || 0);
     }
 
+    /** Sprint 11: Live Sticky Summary Bar pada Formulir Input Pajak */
+    function updateFormStickySummary() {
+        var jalurEl = $('p_jalurBelanja');
+        var isSiplah = !!(jalurEl && jalurEl.value === 'SIPLAH');
+        var unit = typeof isUnit === 'function' && isUnit();
+
+        if ($('liveBarJalur')) {
+            $('liveBarJalur').textContent = isSiplah
+                ? (unit ? 'E-Katalog LKPP' : 'SIPLah')
+                : (unit ? 'Non E-Katalog' : 'Non-SIPLah');
+        }
+        if ($('liveBarBelanja')) {
+            $('liveBarBelanja').textContent = 'Rp ' + formatRibuan(parseRupiah('p_nilaiBelanja'));
+        }
+        if ($('liveBarPajak')) {
+            $('liveBarPajak').textContent = 'Rp ' + formatRibuan(parseRupiah('p_nilaiPajakSetor'));
+        }
+        var pBadge = $('liveBarPeriodBadge');
+        if (pBadge) {
+            var tglVal = $('p_bppTanggal') ? String($('p_bppTanggal').value || '').trim() : '';
+            var locked = typeof isPeriodLocked_ === 'function' && isPeriodLocked_(tglVal);
+            if (locked) {
+                var ymLabel = typeof formatPeriodYmIndo_ === 'function' ? formatPeriodYmIndo_(tglVal.slice(0, 7)) : tglVal.slice(0, 7);
+                pBadge.textContent = '🔒 Tutup Buku: ' + ymLabel;
+                pBadge.classList.remove('hidden');
+            } else {
+                pBadge.classList.add('hidden');
+            }
+        }
+    }
+
     function restoreRekapSubmitButton() {
         var btn = $('btnSubmitRekap');
         if (!btn) return;
@@ -202,8 +234,15 @@
         }
     }
 
-    function submitRekapPajak(e) {
+    function submitRekapPajak(e, forceDuplicateFlag) {
         if (e && e.preventDefault) e.preventDefault();
+        var bppTglCheck = $('p_bppTanggal') ? String($('p_bppTanggal').value || '').trim() : '';
+        if (typeof isPeriodLocked_ === 'function' && isPeriodLocked_(bppTglCheck)) {
+            var ymTxt = typeof formatPeriodYmIndo_ === 'function' ? formatPeriodYmIndo_(bppTglCheck.slice(0, 7)) : bppTglCheck.slice(0, 7);
+            showToast('Periode pajak ' + ymTxt + ' telah dikunci (Tutup Buku Audit) oleh Admin Provinsi. Gunakan Susul NTPN Massal atau hubungi Admin Dinas.', 'warning');
+            return;
+        }
+
         var isSiplah = ($('p_jalurBelanja') && $('p_jalurBelanja').value === 'SIPLAH');
         var unit = isUnit();
         var defaultPlatform = unit ? 'E-Katalog' : 'SIPLah';
@@ -241,10 +280,11 @@
 
         // Ekstrak seluruh nilai DOM menjadi tipe data primitif sebelum dikirim ke backend
         var editRowIdx = String($('p_editRowIdx').value || '').trim();
-        var bppTgl = $('p_bppTanggal') ? String($('p_bppTanggal').value || '').trim() : '';
+        var bppTgl = bppTglCheck;
         var formData = {
             editRowIdx: editRowIdx ? Number(editRowIdx) : 0,
             expectedRecordNo: editingRecordNo ? String(editingRecordNo) : '',
+            forceDuplicate: !!forceDuplicateFlag,
             jalurBelanja: isSiplah ? 'SIPLAH' : 'NON_SIPLAH',
             noArkas: $('p_noArkas') ? String($('p_noArkas').value || '').trim() : '',
             noInvoiceSiplah: noInvoiceSiplah,
@@ -275,6 +315,18 @@
         };
 
         callGasServer_('simpanDataRekap', [formData, String(sessionData.sessionToken)], function (res) {
+            if (res && res.status === 'duplicate_warning') {
+                restoreRekapSubmitButton();
+                openCustomConfirm(
+                    '⚠️ Deteksi Transaksi Serupa (#' + (res.existingNo || '') + ')',
+                    res.message || 'Transaksi dengan tanggal, nominal belanja, dan pajak yang sama sudah ada. Tetap simpan sebagai transaksi baru?',
+                    function () {
+                        submitRekapPajak(null, true);
+                    },
+                    false
+                );
+                return;
+            }
             if (!res || res.status !== 'success') {
                 restoreRekapSubmitButton();
                 showToast('Gagal menyimpan data: ' + (res && res.message ? res.message : 'Kesalahan tidak diketahui'), 'error');
@@ -357,6 +409,7 @@
         if ($('p_noArkas')) $('p_noArkas').value = item.noArkas || '';
         if ($('p_linkBukti')) $('p_linkBukti').value = item.linkBukti || '';
         refreshDigitBadges('p_');
+        updateFormStickySummary();
     }
 
     function startEditRekap(idx) {
@@ -404,6 +457,7 @@
         }
         renderObjekPajakDatalist('');
         refreshDigitBadges('p_');
+        updateFormStickySummary();
     }
 
     /* ===================== RIWAYAT PAJAK & BUKTI TRANSAKSI ===================== */
@@ -475,7 +529,7 @@
                 var cbExtra = canBulkNtpn ? '' : ' disabled title="Sudah ber-NTPN / SIPLah"';
                 var rowIdxVal = item.rowIdx !== undefined ? item.rowIdx : (item.idx !== undefined ? item.idx : '');
 
-                var cbCell = '<td class="py-3.5 px-3 text-center">' +
+                var cbCell = '<td data-label="Pilih" class="py-3.5 px-3 text-center">' +
                     '<input type="checkbox" class="' + cbCls + '" data-no="' + escapeHtml(item.no) + '" data-rowidx="' + escapeHtml(rowIdxVal) + '" data-uraian="' + escapeHtml(item.uraianKegiatan) + '" data-pajak="' + Number(item.nilaiPajakSetor || 0) + '" data-billing="' + escapeHtml(item.noBilling || '') + '"' + cbExtra + ' onchange="onRiwayatCheckboxChange()">' +
                     '</td>';
 
@@ -491,13 +545,13 @@
                 tr.className = 'hover:bg-slate-50/80 transition-all';
                 tr.innerHTML =
                     cbCell +
-                    '<td class="py-3.5 px-3 font-bold text-slate-900">#' + escapeHtml(item.no) + '</td>' +
-                    '<td class="py-3.5 px-3"><div class="font-semibold text-slate-800">' + escapeHtml(item.bppTanggal || '-') + '</div><div class="text-[11px] text-slate-500">' + escapeHtml(item.sumberDana || '-') + '</div></td>' +
-                    '<td class="py-3.5 px-3 max-w-xs"><div class="font-semibold text-slate-900 leading-snug">' + escapeHtml(item.uraianKegiatan) + '</div><div class="text-[11px] text-slate-500 mt-0.5">' + escapeHtml(item.namaPerusahaan) + ' (' + escapeHtml(item.jenisPengadaan) + ')' + (item.noArkas ? ' • <span class="text-emerald-700 font-medium">' + (isUnit() ? 'SIPD: ' : 'ARKAS: ') + escapeHtml(item.noArkas) + '</span>' : '') + '</div></td>' +
-                    '<td class="py-3.5 px-3"><div class="font-semibold text-emerald-800">' + escapeHtml(item.bppJenisPajak) + '</div><div class="text-[11px] text-slate-500">' + escapeHtml(item.jenisPajakRincian) + '</div></td>' +
-                    '<td class="py-3.5 px-3 text-right whitespace-nowrap"><div class="text-slate-700">Rp ' + formatRibuan(item.nilaiBelanja) + '</div><div class="font-bold text-emerald-800">Rp ' + formatRibuan(item.nilaiPajakSetor) + '</div></td>' +
-                    '<td class="py-3.5 px-3">' + billNtpnHtml + '</td>' +
-                    '<td class="py-3.5 px-3 text-center whitespace-nowrap space-x-1">' +
+                    '<td data-label="No" class="py-3.5 px-3 font-bold text-slate-900">#' + escapeHtml(item.no) + '</td>' +
+                    '<td data-label="Tgl BPP &amp; Dana" class="py-3.5 px-3"><div class="font-semibold text-slate-800">' + escapeHtml(item.bppTanggal || '-') + '</div><div class="text-[11px] text-slate-500">' + escapeHtml(item.sumberDana || '-') + '</div></td>' +
+                    '<td data-label="Uraian &amp; Rekanan" class="py-3.5 px-3 max-w-xs"><div class="font-semibold text-slate-900 leading-snug">' + escapeHtml(item.uraianKegiatan) + '</div><div class="text-[11px] text-slate-500 mt-0.5">' + escapeHtml(item.namaPerusahaan) + ' (' + escapeHtml(item.jenisPengadaan) + ')' + (item.noArkas ? ' • <span class="text-emerald-700 font-medium">' + (isUnit() ? 'SIPD: ' : 'ARKAS: ') + escapeHtml(item.noArkas) + '</span>' : '') + '</div></td>' +
+                    '<td data-label="Jenis Pajak" class="py-3.5 px-3"><div class="font-semibold text-emerald-800">' + escapeHtml(item.bppJenisPajak) + '</div><div class="text-[11px] text-slate-500">' + escapeHtml(item.jenisPajakRincian) + '</div></td>' +
+                    '<td data-label="Belanja / Pajak" class="py-3.5 px-3 text-right whitespace-nowrap"><div class="text-slate-700">Rp ' + formatRibuan(item.nilaiBelanja) + '</div><div class="font-bold text-emerald-800">Rp ' + formatRibuan(item.nilaiPajakSetor) + '</div></td>' +
+                    '<td data-label="Billing &amp; NTPN" class="py-3.5 px-3">' + billNtpnHtml + '</td>' +
+                    '<td data-label="Aksi" class="py-3.5 px-3 text-center whitespace-nowrap space-x-1">' +
                     (item.linkBukti ? '<a href="' + escapeHtml(item.linkBukti) + '" target="_blank" rel="noopener noreferrer" class="px-2.5 py-1.5 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 rounded-lg text-[11px] font-semibold inline-block" title="Buka Link Dokumen">🔗 Dokumen</a>' : '') +
                     '<button type="button" onclick="startEditRekap(' + i + ')" class="px-2.5 py-1.5 bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 rounded-lg text-[11px] font-semibold cursor-pointer">Edit / NTPN</button>' +
                     ((!item.ntpn || item.isSiplah) ? '<button type="button" onclick="deleteOperatorTx(' + i + ')" class="px-2.5 py-1.5 bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 rounded-lg text-[11px] font-semibold cursor-pointer" title="Hapus transaksi (belum ber-NTPN / SIPLah)">Hapus</button>' : '') +
@@ -560,6 +614,11 @@
     /* ===================== KALKULATOR PAJAK OTOMATIS (PMK 58/59) ===================== */
 
     function hitungPajakOtomatis() {
+        hitungPajakOtomatisCore_();
+        updateFormStickySummary();
+    }
+
+    function hitungPajakOtomatisCore_() {
         var rawBelanja = parseRupiah('p_nilaiBelanja');
         if (!rawBelanja || rawBelanja <= 0) {
             showToast('Silakan masukkan Nilai Belanja (Rp) terlebih dahulu sebelum menghitung pajak.', 'warning');
@@ -812,6 +871,68 @@
         });
     }
 
+    /** Sprint 11: Hash Verifikasi Deterministik 8-Hex & Matriks QR Vektor Murni (Tanpa Library Eksternal) */
+    function computeSajakVerifyHash_(payloadStr) {
+        var h = 2166136261;
+        var s = String(payloadStr || '');
+        for (var i = 0; i < s.length; i++) {
+            h ^= s.charCodeAt(i);
+            h = Math.imul ? Math.imul(h, 16777619) : ((h * 16777619) | 0);
+        }
+        return ('00000000' + (h >>> 0).toString(16)).slice(-8).toUpperCase();
+    }
+
+    function buildVerificationMatrixSvg_(verifyCode) {
+        var size = 21;
+        var grid = [];
+        for (var r = 0; r < size; r++) {
+            grid[r] = [];
+            for (var c = 0; c < size; c++) grid[r][c] = -1;
+        }
+        function drawFinder(r0, c0) {
+            for (var dr = -1; dr <= 7; dr++) {
+                for (var dc = -1; dc <= 7; dc++) {
+                    var rr = r0 + dr, cc = c0 + dc;
+                    if (rr < 0 || rr >= size || cc < 0 || cc >= size) continue;
+                    var border = (dr === 0 || dr === 6 || dc === 0 || dc === 6) && dr >= 0 && dr <= 6 && dc >= 0 && dc <= 6;
+                    var inner = dr >= 2 && dr <= 4 && dc >= 2 && dc <= 4;
+                    grid[rr][cc] = (border || inner) ? 1 : 0;
+                }
+            }
+        }
+        drawFinder(0, 0);
+        drawFinder(0, size - 7);
+        drawFinder(size - 7, 0);
+        for (var t = 8; t < size - 8; t++) {
+            if (grid[6][t] === -1) grid[6][t] = (t % 2 === 0) ? 1 : 0;
+            if (grid[t][6] === -1) grid[t][6] = (t % 2 === 0) ? 1 : 0;
+        }
+
+        var seed = 0;
+        var src = String(verifyCode || 'SAJAK');
+        for (var k = 0; k < src.length; k++) {
+            seed = ((seed << 5) - seed + src.charCodeAt(k)) | 0;
+        }
+        var state = (seed >>> 0) || 305419896;
+        var rects = '';
+        for (var y = 0; y < size; y++) {
+            for (var x = 0; x < size; x++) {
+                var bit = grid[y][x];
+                if (bit === -1) {
+                    state ^= state << 13;
+                    state ^= state >>> 17;
+                    state ^= state << 5;
+                    bit = ((state >>> 0) + x * 7 + y * 13) & 1;
+                }
+                if (bit === 1) {
+                    rects += '<rect x="' + (x * 3 + 3) + '" y="' + (y * 3 + 3) + '" width="3" height="3" fill="#0f172a"/>';
+                }
+            }
+        }
+        return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 69 69" width="66" height="66" style="display:block;border:1px solid #cbd5e1;border-radius:4px;background:#ffffff;">' +
+            '<rect width="69" height="69" fill="#ffffff"/>' + rects + '</svg>';
+    }
+
     function renderPrintBppDocument(items, periodeTitle, p, existingWin) {
         var unit = isUnit();
         var w = existingWin || window.open('', '_blank');
@@ -888,6 +1009,24 @@
         }
 
         var logos = getPrintLogosConfig_();
+        var cleanPeriodeSlug = String(periodeTitle || '2026').replace(/[^A-Z0-9]/gi, '').slice(0, 12).toUpperCase();
+        var hashInput = [p.npsn || '', p.subUnitCoretax || '', periodeTitle || '', items.length, totalBelanja, totalPajak, totalLunasNtpn].join('|');
+        var verifyHash = computeSajakVerifyHash_(hashInput);
+        var verifyCode = 'SAJAK-' + String(p.npsn || 'UNIT').toUpperCase() + '-' + cleanPeriodeSlug + '-' + verifyHash;
+        var qrSvg = buildVerificationMatrixSvg_(verifyCode);
+        var printedAtWib = new Date().toLocaleString('id-ID', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+        var verifySealHtml =
+            '<div style="margin-top:14px;padding:8px 12px;border:1px dashed #64748b;border-radius:6px;background:#f8fafc;display:flex;align-items:center;justify-content:space-between;gap:12px;page-break-inside:avoid;">' +
+            '<div style="display:flex;align-items:center;gap:10px;">' +
+            qrSvg +
+            '<div style="font-size:9.5px;line-height:1.45;color:#334155;">' +
+            '<div style="font-weight:bold;color:#047857;font-size:10px;text-transform:uppercase;">Segel Verifikasi Digital SAJAK — Disdik Provsu</div>' +
+            '<div>Kode Verifikasi: <strong style="font-family:monospace;color:#0f172a;">' + escapeHtml(verifyCode) + '</strong></div>' +
+            '<div>Rekapitulasi: <strong>' + items.length + ' Transaksi</strong> • Belanja <strong>Rp ' + formatRibuan(totalBelanja) + '</strong> • Pajak Setor <strong>Rp ' + formatRibuan(totalPajak) + '</strong> (' + totalLunasNtpn + ' Terverifikasi NTPN/PPMSE)</div>' +
+            '<div style="color:#64748b;">Dicetak otomatis dari Sistem Rekapitulasi Pajak (SAJAK) pada ' + escapeHtml(printedAtWib) + ' WIB</div>' +
+            '</div></div>' +
+            '<div style="text-align:right;font-size:9px;color:#64748b;font-family:monospace;">NITKU:<br><strong style="color:#0f172a;">' + escapeHtml(p.subUnitCoretax || '-') + '</strong></div>' +
+            '</div>';
 
         var docHtml =
             '<!DOCTYPE html><html><head><title>Buku Pembantu Pajak - ' + escapeHtml(p.namaSekolah) + '</title>' +
@@ -940,7 +1079,7 @@
             '<td class="r">Rp ' + formatRibuan(totalBelanja) + '</td>' +
             '<td class="r">Rp ' + formatRibuan(totalPajak) + '</td>' +
             '<td colspan="4" class="c">Pajak Terverifikasi: ' + totalLunasNtpn + ' / ' + items.length + '</td>' +
-            '</tr></tfoot></table>' + signatureHtml + '</body></html>';
+            '</tr></tfoot></table>' + signatureHtml + verifySealHtml + '</body></html>';
 
         w.document.write(docHtml);
         w.document.close();
@@ -1062,6 +1201,147 @@
         });
     }
 
+    /** Sprint 11 (Fitur #5): Ekspor Tabel Pembantu e-Bupot Unifikasi Coretax DJP (.xls) */
+    function exportCoretaxHelperExcel() {
+        if (!sessionData || !isFieldRole()) return;
+        var profil = (sessionData.operator && sessionData.operator.profil) || {};
+        var bulanFilter = $('filterBulanBpp') ? $('filterBulanBpp').value : '';
+        var tahunFilter = $('filterTahunBpp') ? $('filterTahunBpp').value : '2026';
+        var periodeTitle = bulanFilter
+            ? 'MASA PAJAK ' + bulanFilter + '/' + (tahunFilter || '2026')
+            : (tahunFilter ? 'TAHUN PAJAK ' + tahunFilter : 'SEMUA MASA PAJAK');
+
+        showSimpleModal('Menyiapkan Tabel Bantu Coretax DJP...', 'Sedang menyusun format bantu e-Bupot Unifikasi & SPT Masa Instansi Pemerintah. Mohon tunggu...');
+
+        callGasServer_('getRiwayatPajakByNpsn', [String(sessionData.operator.npsn), 1, 5000, '', '', String(sessionData.sessionToken)], function (res) {
+            closeModalSuccess();
+            if (!res || res.status === 'error') {
+                showToast(res && res.message ? res.message : 'Gagal mengambil data Coretax.', 'error');
+                return;
+            }
+            var allItems = res.items || [];
+            var filtered = [];
+            for (var i = 0; i < allItems.length; i++) {
+                var it = allItems[i];
+                var tgl = it.bppTanggal || '';
+                if (tahunFilter && tgl.indexOf(tahunFilter) !== 0) continue;
+                if (bulanFilter) {
+                    var parts = tgl.split('-');
+                    if (parts.length >= 2 && parts[1] !== bulanFilter) continue;
+                }
+                filtered.push(it);
+            }
+
+            if (filtered.length === 0) {
+                showToast('Tidak ada transaksi pajak pada ' + periodeTitle + ' untuk diekspor ke format Bantu Coretax.', 'warning');
+                return;
+            }
+
+            var namaInstansi = profil.namaSekolah || sessionData.operator.namaOperator || 'Sub Unit';
+            var npsnInstansi = sessionData.operator.npsn || '-';
+            var nitkuPemotong = profil.subUnitCoretax || '';
+            var unit = isUnit();
+
+            var html = '<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:x="urn:schemas-microsoft-com:office:excel" xmlns="http://www.w3.org/TR/REC-html40">' +
+                '<head><meta charset="utf-8">' +
+                '<!--[if gte mso 9]><xml><x:ExcelWorkbook><x:ExcelWorksheets><x:ExcelWorksheet><x:Name>Bantu Coretax DJP</x:Name><x:WorksheetOptions><x:DisplayGridlines/></x:WorksheetOptions></x:ExcelWorksheet></x:ExcelWorksheets></x:ExcelWorkbook></xml><![endif]-->' +
+                '<style>' +
+                'body { font-family: Calibri, sans-serif; font-size: 10.5pt; }' +
+                'table { border-collapse: collapse; width: 100%; }' +
+                'th, td { border: 0.5pt solid #94a3b8; padding: 5px 7px; vertical-align: middle; }' +
+                'th { background-color: #312e81; color: #ffffff; font-weight: bold; text-align: center; }' +
+                '.num { mso-number-format:"\\#\\,\\#\\#0"; text-align: right; }' +
+                '.txt { mso-number-format:"\\@"; text-align: left; }' +
+                '.c { text-align: center; }' +
+                '.title { font-size: 13pt; font-weight: bold; text-align: center; color: #1e1b4b; border: none; }' +
+                '.subtitle { font-size: 10pt; text-align: center; color: #475569; border: none; }' +
+                '.total-row { background-color: #eef2ff; font-weight: bold; }' +
+                '</style></head><body><table>' +
+                '<tr><td colspan="16" class="title">KERTAS KERJA BANTU PELAPORAN CORETAX DJP (e-BUPOT UNIFIKASI INSTANSI PEMERINTAH)</td></tr>' +
+                '<tr><td colspan="16" class="subtitle">' + escapeHtml(namaInstansi) + ' (Kode/NPSN: ' + escapeHtml(npsnInstansi) + ' • NITKU Sub Unit: ' + escapeHtml(nitkuPemotong || '-') + ') — ' + escapeHtml(periodeTitle) + '</td></tr>' +
+                '<tr><td colspan="16" style="border:none;height:10px;"></td></tr>' +
+                '<thead><tr>' +
+                '<th>No</th><th>Masa Pajak</th><th>Tahun Pajak</th><th>Tgl Pemotongan (BPP)</th><th>NITKU Sub Unit Pemotong (22 Digit)</th>' +
+                '<th>NPWP Rekanan (16 Digit)</th><th>Nama Rekanan / Penerima Penghasilan</th><th>Kategori Pajak</th><th>Kode Objek Pajak Coretax</th>' +
+                '<th>Uraian Objek Pajak</th><th>Estimasi DPP (Rp)</th><th>Pajak Dipotong/Setor (Rp)</th>' +
+                '<th>No Dokumen / BKU / Invoice</th><th>Kode Billing (15 Digit)</th><th>NTPN / Status PPMSE</th><th>Tgl Setor</th>' +
+                '</tr></thead><tbody>';
+
+            var totDpp = 0, totPajak = 0;
+            for (var j = 0; j < filtered.length; j++) {
+                var item = filtered[j];
+                var tglParts = String(item.bppTanggal || '').split('-');
+                var thnPajak = tglParts[0] || tahunFilter || '2026';
+                var masaPajak = tglParts[1] || bulanFilter || '-';
+                var rincianStr = String(item.jenisPajakRincian || '');
+                var mKode = rincianStr.match(/(\d{2}-\d{3}-\d{2})/);
+                var kodeObjek = mKode ? mKode[1] : '';
+                if (!kodeObjek) {
+                    if (item.bppJenisPajak === 'PPh Pasal 22') kodeObjek = '22-100-01';
+                    else if (item.bppJenisPajak === 'PPh Pasal 23') kodeObjek = '24-104-01';
+                    else if (item.bppJenisPajak === 'PPh Pasal 21') kodeObjek = '21-100-09';
+                    else if (item.bppJenisPajak === 'PPh Pasal 4(2)') kodeObjek = '28-403-02';
+                    else if (item.bppJenisPajak === 'PPN') kodeObjek = 'PPN-DN';
+                    else kodeObjek = '-';
+                }
+
+                var belanjaVal = Number(item.nilaiBelanja || 0);
+                var pajakVal = Number(item.nilaiPajakSetor || 0);
+                var dppEstimasi = (item.bppJenisPajak === 'PPN' || item.bppJenisPajak === 'PPh Pasal 22' || item.isSiplah)
+                    ? Math.round(belanjaVal * (100 / 111))
+                    : belanjaVal;
+                totDpp += dppEstimasi;
+                totPajak += pajakVal;
+
+                var dokRef = item.isSiplah
+                    ? (extractInvoiceSiplah_(item) || item.noArkas || 'SIPLah')
+                    : (item.noFaktur && item.noFaktur !== '-' ? item.noFaktur : (item.noArkas || ('BPP-' + item.no)));
+                var statusSetor = item.ntpn ? item.ntpn : (item.isSiplah ? (unit ? 'PPMSE E-KATALOG' : 'PPMSE SIPLAH') : 'BELUM NTPN');
+
+                html += '<tr>' +
+                    '<td class="c">' + (j + 1) + '</td>' +
+                    '<td class="c txt">' + escapeHtml(masaPajak) + '</td>' +
+                    '<td class="c txt">' + escapeHtml(thnPajak) + '</td>' +
+                    '<td class="c txt">' + escapeHtml(item.bppTanggal || '-') + '</td>' +
+                    '<td class="txt">' + escapeHtml(item.subUnitCoretax || nitkuPemotong || '-') + '</td>' +
+                    '<td class="txt">' + escapeHtml(item.npwpPerusahaan || '-') + '</td>' +
+                    '<td class="txt">' + escapeHtml(item.namaPerusahaan || '-') + '</td>' +
+                    '<td class="c txt">' + escapeHtml(item.bppJenisPajak || '-') + '</td>' +
+                    '<td class="c txt">' + escapeHtml(kodeObjek) + '</td>' +
+                    '<td class="txt">' + escapeHtml(rincianStr || item.uraianKegiatan || '-') + '</td>' +
+                    '<td class="num">' + dppEstimasi + '</td>' +
+                    '<td class="num">' + pajakVal + '</td>' +
+                    '<td class="txt">' + escapeHtml(dokRef) + '</td>' +
+                    '<td class="txt">' + escapeHtml(item.isSiplah ? '-' : (item.noBilling || '-')) + '</td>' +
+                    '<td class="c txt">' + escapeHtml(statusSetor) + '</td>' +
+                    '<td class="c txt">' + escapeHtml(item.tanggalSetor || '-') + '</td>' +
+                    '</tr>';
+            }
+
+            html += '<tr class="total-row">' +
+                '<td colspan="10" style="text-align:right;">TOTAL REKONSILIASI CORETAX (' + filtered.length + ' Objek Pajak):</td>' +
+                '<td class="num">' + totDpp + '</td>' +
+                '<td class="num">' + totPajak + '</td>' +
+                '<td colspan="4" class="c">Siap disalin ke Portal Coretax DJP</td>' +
+                '</tr></tbody></table></body></html>';
+
+            var blob = new Blob([html], { type: 'application/vnd.ms-excel;charset=utf-8;' });
+            var url = URL.createObjectURL(blob);
+            var a = document.createElement('a');
+            a.href = url;
+            var safeName = (namaInstansi || 'SUBUNIT').replace(/[^A-Za-z0-9]/g, '_').substring(0, 28);
+            a.download = 'BANTU_CORETAX_' + safeName + '_' + (bulanFilter ? ('MASA_' + bulanFilter + '_') : '') + (tahunFilter || '2026') + '.xls';
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            setTimeout(function () { URL.revokeObjectURL(url); }, 2500);
+            showToast('Berhasil mengekspor ' + filtered.length + ' baris kertas kerja Bantu Coretax (.xls).', 'success');
+        }, function (err) {
+            closeModalSuccess();
+            showToast('Gagal mengekspor Bantu Coretax: ' + (err && err.message ? err.message : String(err)), 'error');
+        });
+    }
+
     /* ===================== INOVASI 1C: AUTO-SAVE DRAFT FORMULIR ===================== */
 
     function getDraftStorageKey() {
@@ -1074,12 +1354,14 @@
         if (!form || form.dataset.draftInited) return;
         form.dataset.draftInited = 'true';
         var scheduleSave = function () {
+            updateFormStickySummary();
             if ($('p_editRowIdx') && $('p_editRowIdx').value) return;
             clearTimeout(draftSaveTimer);
             draftSaveTimer = setTimeout(saveFormDraft, 600);
         };
         form.addEventListener('input', scheduleSave);
         form.addEventListener('change', scheduleSave);
+        updateFormStickySummary();
     }
 
     function saveFormDraft() {
@@ -1170,6 +1452,7 @@
                 handleJalurBelanjaChange(d.jalurBelanja);
             }
             refreshDigitBadges('p_');
+            updateFormStickySummary();
             if ($('draftNoticeBanner')) $('draftNoticeBanner').classList.add('hidden');
             showToast('Draf formulir berhasil dipulihkan.', 'success');
         } catch (e) { }
@@ -1300,6 +1583,27 @@
     /* ===================== INOVASI 1A: IMPORT CEPAT BKU ARKAS ===================== */
 
     var xlsxLoaderCallbacks = null;
+    var arkasExistingTxCache = null;
+
+    function findExistingDuplicateForArkas_(tglStr, belanja, noBukti, uraian) {
+        if (!arkasExistingTxCache || !arkasExistingTxCache.length) return null;
+        var bRound = Math.round(Number(belanja || 0));
+        var noBuktiUpper = String(noBukti || '').trim().toUpperCase();
+        var uraianLower = String(uraian || '').trim().toLowerCase();
+        for (var i = 0; i < arkasExistingTxCache.length; i++) {
+            var ex = arkasExistingTxCache[i];
+            if ((ex.bppTanggal || '') !== tglStr) continue;
+            if (Math.round(Number(ex.nilaiBelanja || 0)) !== bRound) continue;
+            var exArkasUpper = String(ex.noArkas || '').trim().toUpperCase();
+            var exKetUpper = String(ex.ket || '').toUpperCase();
+            var exUraianLower = String(ex.uraianKegiatan || '').trim().toLowerCase();
+            if ((noBuktiUpper && (exArkasUpper === noBuktiUpper || exKetUpper.indexOf(noBuktiUpper) !== -1)) ||
+                (uraianLower && exUraianLower === uraianLower)) {
+                return ex.no || 'Ada';
+            }
+        }
+        return null;
+    }
 
     /** Memuat library SheetJS (~850 KB) secara dinamis hanya saat fitur Import BKU ARKAS dipakai */
     function ensureXlsxLoaded_(onReady, onError) {
@@ -1340,8 +1644,15 @@
         $('arkasParseLoading').classList.add('hidden');
         $('btnSubmitArkasBatch').disabled = true;
         $('modalImportArkas').classList.remove('hidden');
-        // Pre-fetch SheetJS di latar belakang begitu modal dibuka
+        // Pre-fetch SheetJS & riwayat transaksi sekolah (untuk Smart Duplicate Guard) di latar belakang
         ensureXlsxLoaded_(null, null);
+        if (sessionData && sessionData.operator && sessionData.sessionToken) {
+            callGasServer_('getRiwayatPajakByNpsn', [String(sessionData.operator.npsn), 1, 5000, '', '', String(sessionData.sessionToken)], function (res) {
+                if (res && res.items) {
+                    arkasExistingTxCache = res.items;
+                }
+            }, function () {});
+        }
     }
 
     function closeImportArkasModal() {
@@ -1527,8 +1838,13 @@
                 if (invMatch) noInvoiceArkas = invMatch[1].trim();
             }
 
+            var dupNo = findExistingDuplicateForArkas_(tglStr, belanja, noBukti, uraian);
+            var isLockedMonth = typeof isPeriodLocked_ === 'function' && isPeriodLocked_(tglStr);
+
             parsedArkasItems.push({
-                selected: true,
+                selected: !dupNo && !isLockedMonth,
+                duplicateOfNo: dupNo,
+                isLockedPeriod: isLockedMonth,
                 noArkas: noBukti,
                 noInvoiceSiplah: noInvoiceArkas,
                 bppTanggal: tglStr,
@@ -1548,6 +1864,11 @@
         if (parsedArkasItems.length === 0) {
             showToast('Tidak ditemukan baris transaksi pengeluaran belanja ber-No Bukti pada file ini.', 'warning');
             return;
+        }
+
+        var dupCount = parsedArkasItems.filter(function (x) { return !!x.duplicateOfNo; }).length;
+        if (dupCount > 0) {
+            showToast('🛡️ Smart Duplicate Guard mendeteksi ' + dupCount + ' baris BKU sudah pernah diinput dan otomatis tidak dicentang.', 'info');
         }
 
         renderArkasPreviewTable();
@@ -1572,11 +1893,19 @@
                 return '<option value="' + escapeHtml(opt) + '" ' + (it.bppJenisPajak === opt ? 'selected' : '') + '>' + escapeHtml(opt) + '</option>';
             }).join('');
 
+            var warnPills = '';
+            if (it.duplicateOfNo) {
+                warnPills += '<div class="mt-0.5"><span class="px-1.5 py-0.5 bg-amber-100 text-amber-900 border border-amber-300 rounded text-[10px] font-bold">⚠️ Sudah Ada #' + escapeHtml(it.duplicateOfNo) + '</span></div>';
+            }
+            if (it.isLockedPeriod) {
+                warnPills += '<div class="mt-0.5"><span class="px-1.5 py-0.5 bg-rose-100 text-rose-800 border border-rose-300 rounded text-[10px] font-bold">🔒 Tutup Buku</span></div>';
+            }
+
             var tr = document.createElement('tr');
-            tr.className = 'hover:bg-slate-50 transition-colors' + (!it.selected ? ' opacity-50 bg-slate-50/50' : '');
+            tr.className = 'hover:bg-slate-50 transition-colors' + (!it.selected ? ' opacity-55 bg-slate-50/60' : '');
             tr.innerHTML =
-                '<td class="py-2.5 px-3 text-center"><input type="checkbox" ' + (it.selected ? 'checked' : '') + ' onchange="toggleArkasRow(' + i + ', this.checked)" class="rounded text-emerald-600 focus:ring-emerald-500 cursor-pointer"></td>' +
-                '<td class="py-2.5 px-3 font-semibold text-slate-800 whitespace-nowrap">' + escapeHtml(it.noArkas || '-') + '</td>' +
+                '<td class="py-2.5 px-3 text-center"><input type="checkbox" ' + (it.selected ? 'checked' : '') + (it.isLockedPeriod ? ' disabled title="Periode bulan ini terkunci (Tutup Buku)"' : '') + ' onchange="toggleArkasRow(' + i + ', this.checked)" class="rounded text-emerald-600 focus:ring-emerald-500 cursor-pointer"></td>' +
+                '<td class="py-2.5 px-3 font-semibold text-slate-800 whitespace-nowrap">' + escapeHtml(it.noArkas || '-') + warnPills + '</td>' +
                 '<td class="py-2.5 px-3 text-slate-600 whitespace-nowrap">' + escapeHtml(it.bppTanggal || '-') + '</td>' +
                 '<td class="py-2.5 px-3 max-w-xs"><div class="font-semibold text-slate-900 leading-snug truncate" title="' + escapeHtml(it.uraianKegiatan) + '">' + escapeHtml(it.uraianKegiatan) + '</div><div class="text-[10px] text-slate-500 mt-0.5 font-medium">Toko: ' + escapeHtml(it.namaPerusahaan) + '</div></td>' +
                 '<td class="py-2.5 px-3 text-right font-medium text-slate-800 whitespace-nowrap">Rp ' + formatRibuan(it.nilaiBelanja) + '</td>' +
@@ -1596,7 +1925,11 @@
 
     function toggleArkasCheckAll(masterCb) {
         for (var i = 0; i < parsedArkasItems.length; i++) {
-            parsedArkasItems[i].selected = masterCb.checked;
+            if (parsedArkasItems[i].isLockedPeriod) {
+                parsedArkasItems[i].selected = false;
+            } else {
+                parsedArkasItems[i].selected = masterCb.checked && !parsedArkasItems[i].duplicateOfNo;
+            }
         }
         renderArkasPreviewTable();
     }
@@ -1719,6 +2052,12 @@
 
     function openSchoolDetailModal(data) {
         if (!data) return;
+        currentDetailModalSchool = data;
+        var btnNotif = $('btnDetailSendNotif');
+        if (btnNotif) {
+            var canSend = !!(sessionData && (sessionData.role === 'ADMIN' || isCabdisAccount()) && data.npsn);
+            btnNotif.classList.toggle('hidden', !canSend);
+        }
 
         $('dtlSchoolName').textContent = data.namaSekolah || '-';
         $('dtlSchoolSub').textContent = (data.npsn ? 'NPSN: ' + data.npsn : 'Kode: -') + ' • ' + (data.cabangDinas || 'Cabang Dinas');

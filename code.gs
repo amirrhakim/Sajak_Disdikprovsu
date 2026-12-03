@@ -67,6 +67,17 @@ var COL_OBJEK_PAJAK = {
   NO: 0, KODE: 1, NAMA: 2, JENIS: 3, SIFAT: 4, TARIF: 5, KET: 6
 };
 
+var COL_NOTIF = {
+  ID: 0, WAKTU: 1, NPSN_TUJUAN: 2, PENGIRIM_ROLE: 3, PENGIRIM_NAMA: 4, JUDUL: 5, PESAN: 6, STATUS_BACA: 7
+};
+var NOTIF_COLS = 8;
+var LOCKED_PERIODS_PROP_KEY = 'SAJAK_LOCKED_PERIODS';
+var BULAN_INDO_MAP_ = {
+  '01': 'Januari', '02': 'Februari', '03': 'Maret', '04': 'April',
+  '05': 'Mei', '06': 'Juni', '07': 'Juli', '08': 'Agustus',
+  '09': 'September', '10': 'Oktober', '11': 'November', '12': 'Desember'
+};
+
 var TIPE_SEKOLAH_VALID = ['SMA', 'SMK', 'SLB'];
 var DINAS_PUSAT_CODES = ['SEKRETARIAT', 'BID-SMA', 'BID-SMK', 'BID-PKLK', 'BID-PTK', 'UPTD-TIK'];
 
@@ -355,6 +366,7 @@ function getSheetCaseInsensitive_(ss, targetName) {
     'DATA NPSN': ['NPSN', 'MASTER NPSN', 'DATA_NPSN', 'LEMBAR1'],
     'SUB UNIT SEKOLAH': ['SUB_UNIT_SEKOLAH', 'UNIT SEKOLAH', 'SEKOLAH CORETAX'],
     'FORM PEMBUATAN SUB UNIT DINAS': ['SUB UNIT BIDANG-CABDIS', 'SUB UNIT BIDANG CABDIS', 'SUB UNIT DINAS', 'UNIT DINAS', 'CABDIS', 'CABANG DINAS'],
+    'NOTIFIKASI SEKOLAH': ['NOTIFIKASI', 'INBOX SEKOLAH'],
     'LOG OPERATOR': ['LOG', 'LOGS', 'AKTIVITAS']
   };
 
@@ -730,7 +742,12 @@ function doPost(e) {
       manageAdminOperator: manageAdminOperator,
       generateAdminOperatorAccounts: generateAdminOperatorAccounts,
       archivePriorYearTransactions: archivePriorYearTransactions,
-      getArchiveSheetsList: getArchiveSheetsList
+      getArchiveSheetsList: getArchiveSheetsList,
+      sendSchoolNotification: sendSchoolNotification,
+      getMyNotifications: getMyNotifications,
+      markNotificationsRead: markNotificationsRead,
+      getLockedPeriods: getLockedPeriods,
+      setLockedPeriods: setLockedPeriods
     };
 
     if (!methodName || !Object.prototype.hasOwnProperty.call(apiMap, methodName) || typeof apiMap[methodName] !== 'function') {
@@ -764,7 +781,7 @@ function formatDateIso(val) {
     if (isNaN(val.getTime())) return '';
     return Utilities.formatDate(val, 'Asia/Jakarta', 'yyyy-MM-dd');
   }
-  var s = String(val).trim();
+  var s = String(val).trim().replace(/^'+/, '');
   if (!s) return '';
 
   // Sudah ISO yyyy-MM-dd (atau yyyy/MM/dd)
@@ -982,13 +999,15 @@ function restoreSession(sessionToken) {
       return { status: 'expired', message: 'Sesi telah berakhir. Silakan login kembali.' };
     }
     var master = getMasterData();
+    var lockedPeriods = getLockedPeriodsInternal_();
     if (account.role === 'ADMIN') {
       return {
         status: 'success',
         role: 'ADMIN',
         sessionToken: text_(sessionToken),
         admin: { username: account.username, nama: account.namaOperator },
-        master: master
+        master: master,
+        lockedPeriods: lockedPeriods
       };
     }
     var profil = getProfilSekolahDataByNpsn_(account.npsn);
@@ -1007,6 +1026,8 @@ function restoreSession(sessionToken) {
         prefill: prefill
       },
       master: master,
+      lockedPeriods: lockedPeriods,
+      unreadNotifCount: countUnreadNotifsForNpsn_(account.npsn),
       initialHistory: null
     };
   } catch (err) {
@@ -1073,11 +1094,13 @@ function loginOperator(username, password) {
           credentialFingerprint: passwordFingerprint_(p)
         });
         var master = getMasterData();
+        var lockedPeriods = getLockedPeriodsInternal_();
 
         if (role === 'ADMIN') {
           return {
             status: 'success', role: 'ADMIN', sessionToken: sessionToken,
-            admin: { username: u, nama: namaOp }, master: master
+            admin: { username: u, nama: namaOp }, master: master,
+            lockedPeriods: lockedPeriods
           };
         }
 
@@ -1094,6 +1117,8 @@ function loginOperator(username, password) {
             hasProfil: profil !== null, profil: profil, prefill: prefill
           },
           master: master,
+          lockedPeriods: lockedPeriods,
+          unreadNotifCount: countUnreadNotifsForNpsn_(npsn),
           initialHistory: null
         };
       }
@@ -1848,7 +1873,8 @@ function getMasterData() {
     sekolahList: sortedSekolah,
     objekPajak: objekPajakList,
     objekPajakList: objekPajakList,
-    kantorPusat: kantorPusatInfo
+    kantorPusat: kantorPusatInfo,
+    lockedPeriods: getLockedPeriodsInternal_()
   };
 
   putChunkedCache_(MASTER_CACHE_KEY, result, 21600);
@@ -1956,6 +1982,7 @@ function simpanDataRekap(formData, sessionToken) {
 
     var bppTanggal = text_(formData.bppTanggal);
     if (!bppTanggal) throw new Error('Tanggal BPP / Buku Kas wajib diisi.');
+    assertPeriodNotLocked_(bppTanggal, account);
 
     var bppJenisPajak = text_(formData.bppJenisPajak);
     if (!bppJenisPajak) throw new Error('Jenis pajak BPP wajib dipilih.');
@@ -2043,6 +2070,41 @@ function simpanDataRekap(formData, sessionToken) {
     var kabKota = (prof && prof.kabKota) ? prof.kabKota : text_(formData.kabKota);
     var cabangDinas = (prof && prof.cabangDinas) ? prof.cabangDinas : text_(formData.cabangDinas);
 
+    // Smart Duplicate Guard (Sprint 11): Cegah input ganda tidak sengaja sebelum mengunci sheet
+    if (!isEdit && !formData.forceDuplicate) {
+      var existingRows = getAdminTaxRows_();
+      var targetIsoDate = formatDateIso(bppTanggal);
+      var targetBelanjaRound = Math.round(nilaiBelanja);
+      var uraianLowerCheck = uraian.toLowerCase();
+      var rekananLowerCheck = namaRekanan.toLowerCase();
+      for (var dr = 0; dr < existingRows.length; dr++) {
+        var er = existingRows[dr];
+        if (text_(er[COL_REKAP.NPSN]).replace(/^'+/, '') !== npsn) continue;
+        if (formatDateIso(er[COL_REKAP.BPP_TANGGAL]) !== targetIsoDate) continue;
+        if (Math.round(parseSheetAmount_(er[COL_REKAP.NILAI_BELANJA])) !== targetBelanjaRound) continue;
+        if (text_(er[COL_REKAP.BPP_JENIS_PAJAK]) !== bppJenisPajak) continue;
+
+        var erBilling = text_(er[COL_REKAP.NO_BILLING]).replace(/^'+/, '');
+        var erKetUpper = text_(er[COL_REKAP.KET]).toUpperCase();
+        var sameBill = !isSiplah && noBilling && erBilling === noBilling;
+        var sameArkas = noArkas && erKetUpper.indexOf(noArkas.toUpperCase()) !== -1;
+        var sameInv = noInvoiceSiplah && (erKetUpper.indexOf(noInvoiceSiplah.toUpperCase()) !== -1 || erBilling.toUpperCase().indexOf(noInvoiceSiplah.toUpperCase()) !== -1);
+        var sameUraianRekanan = text_(er[COL_REKAP.URAIAN]).toLowerCase() === uraianLowerCheck &&
+                                text_(er[COL_REKAP.NAMA_REKANAN]).toLowerCase() === rekananLowerCheck;
+
+        if (sameBill || sameArkas || sameInv || sameUraianRekanan) {
+          var dupNo = text_(er[COL_REKAP.NO]);
+          return {
+            status: 'duplicate_warning',
+            existingNo: dupNo,
+            message: 'Terdeteksi transaksi serupa yang sudah tercatat pada Nomor Urut #' + dupNo +
+              ' (Tanggal ' + targetIsoDate + ', Nilai Belanja Rp ' + targetBelanjaRound.toLocaleString('id-ID') + ', ' + bppJenisPajak + ').\n\n' +
+              'Apakah ini benar-benar transaksi berbeda dan tetap ingin disimpan?'
+          };
+        }
+      }
+    }
+
     lock.waitLock(20000);
     var sheet = getSheet_('GOOGLE FORM REKAP PAJAK');
     if (!sheet) throw new Error('Tab GOOGLE FORM REKAP PAJAK tidak ditemukan.');
@@ -2059,6 +2121,10 @@ function simpanDataRekap(formData, sessionToken) {
         throw new Error('Transaksi yang akan diedit tidak ditemukan atau telah dihapus.');
       }
       editRow = healedEditRow;
+      if (account.role !== 'ADMIN') {
+        var existingRowDate = sheet.getRange(editRow, COL_REKAP.BPP_TANGGAL + 1).getDisplayValue();
+        assertPeriodNotLocked_(existingRowDate, account, 'perubahan transaksi periode terkunci');
+      }
     }
 
     var noVal = isEdit ? parseSheetAmount_(sheet.getRange(editRow, COL_REKAP.NO + 1).getDisplayValue()) : nextSequenceNo_(sheet);
@@ -2457,15 +2523,111 @@ function getAdminOverview(sessionToken, filters) {
     }
 
     var txFilter = { cabdin: filters.cabdin || '' };
-    if (filterTipe === 'SEKOLAH') txFilter.tipeUnit = 'SEKOLAH';
-    else if (filterTipe === 'UNIT_DINAS') txFilter.tipeUnit = 'ALL_UNIT';
-    var txs = getFilteredAdminTransactions_(data, txFilter);
-    var totalBelanja = 0, totalPajakSetor = 0, nominalNtpn = 0, belumNtpn = 0;
-    for (var t = 0; t < txs.length; t++) {
-      totalBelanja += txs[t].nilaiBelanja;
-      totalPajakSetor += txs[t].nilaiPajakSetor;
-      if (txs[t].ntpn || txs[t].isSiplah) nominalNtpn += txs[t].nilaiPajakSetor; else belumNtpn++;
+    var rankFilter = {};
+    if (filterTipe === 'SEKOLAH') {
+      txFilter.tipeUnit = 'SEKOLAH';
+      rankFilter.tipeUnit = 'SEKOLAH';
+    } else if (filterTipe === 'UNIT_DINAS') {
+      txFilter.tipeUnit = 'ALL_UNIT';
+      rankFilter.tipeUnit = 'ALL_UNIT';
     }
+    var txs = getFilteredAdminTransactions_(data, txFilter);
+    var rankTxs = filters.cabdin ? getFilteredAdminTransactions_(data, rankFilter) : txs;
+
+    var totalBelanja = 0, totalPajakSetor = 0, nominalNtpn = 0, belumNtpn = 0;
+    var taxOrder = ['PPN', 'PPh Pasal 21', 'PPh Pasal 22', 'PPh Pasal 23', 'PPh Pasal 4(2)'];
+    var taxMap = {};
+    for (var ti = 0; ti < taxOrder.length; ti++) {
+      taxMap[taxOrder[ti]] = { jenis: taxOrder[ti], count: 0, belanja: 0, nominal: 0, paidNominal: 0, pct: 0 };
+    }
+
+    for (var t = 0; t < txs.length; t++) {
+      var curTx = txs[t];
+      var isPaid = !!(curTx.ntpn || curTx.isSiplah);
+      totalBelanja += curTx.nilaiBelanja;
+      totalPajakSetor += curTx.nilaiPajakSetor;
+      if (isPaid) nominalNtpn += curTx.nilaiPajakSetor; else belumNtpn++;
+
+      var jKey = curTx.bppJenisPajak || 'Lainnya';
+      if (!taxMap[jKey]) {
+        taxMap[jKey] = { jenis: jKey, count: 0, belanja: 0, nominal: 0, paidNominal: 0, pct: 0 };
+      }
+      taxMap[jKey].count++;
+      taxMap[jKey].belanja += curTx.nilaiBelanja;
+      taxMap[jKey].nominal += curTx.nilaiPajakSetor;
+      if (isPaid) taxMap[jKey].paidNominal += curTx.nilaiPajakSetor;
+    }
+
+    var taxBreakdown = [];
+    var allTaxKeys = Object.keys(taxMap);
+    for (var tk = 0; tk < allTaxKeys.length; tk++) {
+      var tb = taxMap[allTaxKeys[tk]];
+      if (taxOrder.indexOf(tb.jenis) === -1 && tb.count === 0) continue;
+      tb.pct = totalPajakSetor > 0 ? Math.round((tb.nominal / totalPajakSetor) * 1000) / 10 : 0;
+      taxBreakdown.push(tb);
+    }
+
+    var cabBuckets = {};
+    var kabToCabNum = {};
+    for (var cd = 0; cd < CABDIS_OFFICIAL_MAP.length; cd++) {
+      var def = CABDIS_OFFICIAL_MAP[cd];
+      cabBuckets[def.num] = {
+        num: def.num,
+        roman: def.roman,
+        name: def.name,
+        totalTx: 0,
+        paidTx: 0,
+        pendingTx: 0,
+        totalBelanja: 0,
+        totalPajak: 0,
+        paidPajak: 0,
+        pendingPajak: 0,
+        pctPaid: 0
+      };
+      for (var kk = 0; kk < def.kabKota.length; kk++) {
+        kabToCabNum[normalizeRegionCompact_(def.kabKota[kk])] = def.num;
+      }
+    }
+
+    for (var rt = 0; rt < rankTxs.length; rt++) {
+      var rTx = rankTxs[rt];
+      var cNum = extractCabdisNumber_(rTx.cabangDinas);
+      if ((!cNum || cNum < 1 || cNum > 14) && rTx.kabKota) {
+        cNum = kabToCabNum[normalizeRegionCompact_(rTx.kabKota)] || 0;
+      }
+      if (cNum >= 1 && cNum <= 14 && cabBuckets[cNum]) {
+        var cb = cabBuckets[cNum];
+        var rPaid = !!(rTx.ntpn || rTx.isSiplah);
+        cb.totalTx++;
+        cb.totalBelanja += rTx.nilaiBelanja;
+        cb.totalPajak += rTx.nilaiPajakSetor;
+        if (rPaid) {
+          cb.paidTx++;
+          cb.paidPajak += rTx.nilaiPajakSetor;
+        } else {
+          cb.pendingTx++;
+          cb.pendingPajak += rTx.nilaiPajakSetor;
+        }
+      }
+    }
+
+    var cabdisRanking = [];
+    for (var cn = 1; cn <= 14; cn++) {
+      var itemCab = cabBuckets[cn];
+      if (itemCab.totalPajak > 0) {
+        itemCab.pctPaid = Math.round((itemCab.paidPajak / itemCab.totalPajak) * 100);
+      } else if (itemCab.totalTx > 0) {
+        itemCab.pctPaid = Math.round((itemCab.paidTx / itemCab.totalTx) * 100);
+      } else {
+        itemCab.pctPaid = 0;
+      }
+      cabdisRanking.push(itemCab);
+    }
+    cabdisRanking.sort(function(a, b) {
+      if (b.pctPaid !== a.pctPaid) return b.pctPaid - a.pctPaid;
+      if (b.paidPajak !== a.paidPajak) return b.paidPajak - a.paidPajak;
+      return a.num - b.num;
+    });
 
     return {
       status: 'success',
@@ -2475,7 +2637,10 @@ function getAdminOverview(sessionToken, filters) {
         totalUnit: totalUnit, unitLengkap: unitLengkap, unitBelumLogin: unitBelumLogin,
         totalTransaksi: txs.length, totalBelanja: totalBelanja, totalPajakSetor: totalPajakSetor,
         nominalNtpn: nominalNtpn, transaksiBelumNtpn: belumNtpn
-      }
+      },
+      cabdisRanking: cabdisRanking,
+      taxBreakdown: taxBreakdown,
+      lockedPeriods: getLockedPeriodsInternal_()
     };
   } catch (err) {
     return { status: 'error', message: err.message || String(err) };
@@ -2638,6 +2803,7 @@ function getAdminSchools(sessionToken, page, pageSize, search, cabdin, statusFil
       if (statusFilter === 'BELUM_LOGIN' && entry.pernahLogin) return;
       if (statusFilter === 'LENGKAP' && entry.status !== 'LENGKAP') return;
       if (statusFilter === 'BELUM_LENGKAP' && entry.status !== 'BELUM_LENGKAP') return;
+      if (statusFilter === 'BELUM_NTPN' && !(entry.transaksiBelumNtpn > 0)) return;
       items.push(entry);
     }
 
@@ -2731,10 +2897,13 @@ function getAdminSchools(sessionToken, page, pageSize, search, cabdin, statusFil
     }
 
     items.sort(function(l, r) { return l.namaSekolah.localeCompare(r.namaSekolah); });
-    var size = Math.min(100, Math.max(1, Number(pageSize) || 25));
+    var reqSize = Number(pageSize);
+    var returnAll = reqSize === -1 || reqSize >= 2000;
+    var size = returnAll ? Math.max(1, items.length) : Math.min(200, Math.max(1, reqSize || 25));
     var pages = Math.max(1, Math.ceil(items.length / size));
-    var current = Math.min(Math.max(1, Number(page) || 1), pages);
-    return { status: 'success', items: items.slice((current - 1) * size, current * size), totalItems: items.length, currentPage: current, totalPages: pages };
+    var current = returnAll ? 1 : Math.min(Math.max(1, Number(page) || 1), pages);
+    var sliced = returnAll ? items : items.slice((current - 1) * size, current * size);
+    return { status: 'success', items: sliced, totalItems: items.length, currentPage: current, totalPages: pages };
   } catch (err) {
     return { status: 'error', message: err.message || String(err) };
   }
@@ -2981,6 +3150,7 @@ function deleteOperatorTransaction(sessionToken, rowIdx, expectedNo) {
     var actualNpsn = text_(fullRow[COL_REKAP.NPSN]).replace(/^'+/, '');
 
     var parsed = buildTransaction_(fullRow, healedRow);
+    assertPeriodNotLocked_(parsed.bppTanggal, account, 'penghapusan transaksi');
     if (parsed.ntpn && !parsed.isSiplah) {
       throw new Error('Transaksi yang sudah ber-NTPN (' + parsed.ntpn + ') tidak dapat dihapus oleh operator. Silakan edit atau hubungi Admin Dinas.');
     }
@@ -3118,6 +3288,7 @@ function simpanBatchDataRekap(items, sessionToken) {
 
     var nextNo = nextSequenceNo_(sheet);
     var batchRows = [];
+    var affectedNpsns = [account.npsn];
     var prof = getProfilSekolahDataByNpsn_(account.npsn);
 
     for (var i = 0; i < items.length; i++) {
@@ -3126,6 +3297,7 @@ function simpanBatchDataRekap(items, sessionToken) {
       if (account.role !== 'ADMIN' && itemNpsn !== account.npsn) {
         throw new Error('Akses ditolak: NPSN baris ke-' + (i + 1) + ' tidak sesuai dengan akun Anda.');
       }
+      if (affectedNpsns.indexOf(itemNpsn) === -1) affectedNpsns.push(itemNpsn);
 
       var isUnitItem = account.role === 'UNIT_DINAS' || isUnitDinasCode_(itemNpsn);
       var uraian = text_(item.uraianKegiatan || item.uraian);
@@ -3134,6 +3306,7 @@ function simpanBatchDataRekap(items, sessionToken) {
       var alamatRekanan = text_(item.alamatPerusahaan || item.alamatRekanan);
       var npwpRekanan = text_(item.npwpPerusahaan || item.npwpRekanan);
       var bppTanggal = text_(item.bppTanggal);
+      assertPeriodNotLocked_(bppTanggal, account, 'Baris BKU ke-' + (i + 1));
       var bppJenisPajak = text_(item.bppJenisPajak);
 
       var nilaiBelanja = normalizeAmount_('Nilai Belanja', item.nilaiBelanja);
@@ -3199,7 +3372,7 @@ function simpanBatchDataRekap(items, sessionToken) {
 
     SpreadsheetApp.flush();
     try { lock.releaseLock(); } catch (e) {}
-    invalidateTaxCaches_([npsn], false);
+    invalidateTaxCaches_(affectedNpsns, false);
     clearMasterDataCache_();
 
     return {
@@ -3820,5 +3993,343 @@ function getArchiveSheetsList(sessionToken) {
     };
   } catch (err) {
     return { status: 'error', message: err.message || String(err) };
+  }
+}
+
+/* ===================== SPRINT 11: TUTUP BUKU PERIODE & NOTIFIKASI SEKOLAH ===================== */
+
+function getLockedPeriodsInternal_() {
+  try {
+    var raw = PropertiesService.getScriptProperties().getProperty(LOCKED_PERIODS_PROP_KEY);
+    if (!raw) return [];
+    var arr = JSON.parse(raw);
+    if (Object.prototype.toString.call(arr) !== '[object Array]') return [];
+    var seen = {};
+    var out = [];
+    for (var i = 0; i < arr.length; i++) {
+      var ym = text_(arr[i]);
+      if (/^\d{4}-(0[1-9]|1[0-2])$/.test(ym) && !seen[ym]) {
+        seen[ym] = true;
+        out.push(ym);
+      }
+    }
+    out.sort();
+    return out;
+  } catch (err) {
+    return [];
+  }
+}
+
+function formatPeriodLabel_(ym) {
+  var parts = String(ym || '').split('-');
+  if (parts.length < 2) return String(ym || '');
+  return (BULAN_INDO_MAP_[parts[1]] || parts[1]) + ' ' + parts[0];
+}
+
+function assertPeriodNotLocked_(bppTanggal, account, contextLabel) {
+  if (!account || account.role === 'ADMIN') return;
+  var iso = formatDateIso(bppTanggal);
+  if (!iso || iso.length < 7) return;
+  var ym = iso.substring(0, 7);
+  var locked = getLockedPeriodsInternal_();
+  if (locked.indexOf(ym) !== -1) {
+    throw new Error(
+      'Periode pajak ' + formatPeriodLabel_(ym) + ' telah dikunci (Tutup Buku Audit) oleh Admin Provinsi' +
+      (contextLabel ? ' [' + contextLabel + ']' : '') +
+      '. Gunakan fitur Susul NTPN Massal jika hanya melengkapi NTPN, atau hubungi Admin Dinas untuk koreksi.'
+    );
+  }
+}
+
+function getLockedPeriods(sessionToken) {
+  try {
+    var account = getSessionAccount_(sessionToken);
+    if (!account) throw new Error('Sesi tidak valid atau telah berakhir. Silakan login kembali.');
+    return { status: 'success', lockedPeriods: getLockedPeriodsInternal_() };
+  } catch (err) {
+    return { status: 'error', message: err.message || String(err) };
+  }
+}
+
+function setLockedPeriods(sessionToken, periodsArray) {
+  var lock = LockService.getScriptLock();
+  try {
+    var admin = requireAdminSession_(sessionToken);
+    if (Object.prototype.toString.call(periodsArray) !== '[object Array]') {
+      periodsArray = [];
+    }
+    var seen = {};
+    var clean = [];
+    for (var i = 0; i < periodsArray.length; i++) {
+      var ym = text_(periodsArray[i]);
+      if (/^\d{4}-(0[1-9]|1[0-2])$/.test(ym) && !seen[ym]) {
+        seen[ym] = true;
+        clean.push(ym);
+      }
+    }
+    clean.sort();
+
+    lock.waitLock(10000);
+    PropertiesService.getScriptProperties().setProperty(LOCKED_PERIODS_PROP_KEY, JSON.stringify(clean));
+    clearMasterDataCache_();
+    logAdminAction_(admin.username, 'ATUR_TUTUP_BUKU', clean.length ? ('Periode dikunci: ' + clean.join(', ')) : 'Semua periode dibuka');
+    return {
+      status: 'success',
+      lockedPeriods: clean,
+      message: clean.length
+        ? ('Berhasil mengunci ' + clean.length + ' periode pelaporan pajak.')
+        : 'Seluruh periode pelaporan pajak kini dibuka.'
+    };
+  } catch (err) {
+    return { status: 'error', message: err.message || String(err) };
+  } finally {
+    try { lock.releaseLock(); } catch (e) {}
+  }
+}
+
+function getOrCreateNotifSheet_() {
+  var ss = getActiveSpreadsheet_();
+  if (!ss) throw new Error('Spreadsheet database SAJAK tidak ditemukan.');
+  var sheet = getSheetCaseInsensitive_(ss, 'Notifikasi Sekolah');
+  if (!sheet) {
+    sheet = ss.insertSheet('Notifikasi Sekolah');
+    var headers = ['ID', 'WAKTU', 'NPSN TUJUAN', 'PENGIRIM ROLE', 'PENGIRIM NAMA', 'JUDUL', 'PESAN', 'STATUS BACA'];
+    if (sheet.getMaxColumns() < headers.length) {
+      sheet.insertColumnsAfter(sheet.getMaxColumns(), headers.length - sheet.getMaxColumns());
+    }
+    sheet.getRange(1, 1, 1, headers.length).setValues([headers]);
+    sheet.getRange(1, 1, 1, headers.length).setBackground('#047857').setFontColor('#FFFFFF').setFontWeight('bold');
+    sheet.setFrozenRows(1);
+    SpreadsheetApp.flush();
+  }
+  return sheet;
+}
+
+function countUnreadNotifsForNpsn_(npsn) {
+  try {
+    var cleanNpsn = text_(npsn).replace(/^'+/, '');
+    if (!cleanNpsn) return 0;
+    var sheet = getSheet_('Notifikasi Sekolah');
+    if (!sheet || sheet.getLastRow() < 2) return 0;
+    var rows = getSafeSheetValues_(sheet, 2, 1, NOTIF_COLS, 1);
+    var count = 0;
+    for (var i = 0; i < rows.length; i++) {
+      var rNpsn = text_(rows[i][COL_NOTIF.NPSN_TUJUAN]).replace(/^'+/, '');
+      if (rNpsn === cleanNpsn && text_(rows[i][COL_NOTIF.STATUS_BACA]).toUpperCase() !== 'SUDAH') {
+        count++;
+      }
+    }
+    return count;
+  } catch (err) {
+    return 0;
+  }
+}
+
+function sendSchoolNotification(sessionToken, payload) {
+  var lock = LockService.getScriptLock();
+  try {
+    var account = getSessionAccount_(sessionToken);
+    if (!account) throw new Error('Sesi tidak valid atau telah berakhir. Silakan login kembali.');
+
+    var isCabSender = account.role === 'UNIT_DINAS' && (
+      isCabdisCode_(account.npsn) || isCabdisCode_(account.username) || /CABANG\s+DINAS/i.test(account.namaOperator)
+    );
+    if (account.role !== 'ADMIN' && !isCabSender) {
+      throw new Error('Akses ditolak: Hanya Admin Provinsi dan Cabang Dinas yang dapat mengirim pengingat notifikasi.');
+    }
+
+    payload = payload || {};
+    var judul = assertRequired_('Judul Notifikasi', payload.judul).substring(0, 160);
+    var pesan = assertRequired_('Isi Pesan Notifikasi', payload.pesan).substring(0, 1500);
+
+    var rawTargets = [];
+    if (Object.prototype.toString.call(payload.targets) === '[object Array]' && payload.targets.length > 0) {
+      rawTargets = payload.targets;
+    } else if (payload.npsn) {
+      rawTargets = [{ npsn: payload.npsn, namaSekolah: payload.namaSekolah || '' }];
+    }
+    if (!rawTargets.length) {
+      throw new Error('Pilih minimal 1 akun sekolah/unit tujuan notifikasi.');
+    }
+    if (rawTargets.length > 250) {
+      throw new Error('Maksimal 250 akun tujuan dalam sekali pengiriman notifikasi massal.');
+    }
+
+    var cabScope = null;
+    var schoolScopeLookup = null;
+    if (isCabSender) {
+      var cabProfile = getProfilSekolahDataByNpsn_(account.npsn);
+      cabScope = resolveCabdisScopeInfo_(account, cabProfile);
+      schoolScopeLookup = {};
+      var src = getAdminSourceData_();
+      for (var ns = 0; ns < src.npsnSchools.length; ns++) {
+        var sItem = src.npsnSchools[ns];
+        if (sItem.npsn) {
+          schoolScopeLookup[text_(sItem.npsn).replace(/^'+/, '')] = {
+            cabdin: sItem.cabangDinas,
+            kabKota: sItem.kabKota
+          };
+        }
+      }
+      for (var pr = 0; pr < src.profiles.length; pr++) {
+        var pNpsn = text_(src.profiles[pr][COL_UNIT.NPSN]).replace(/^'+/, '');
+        if (pNpsn && !schoolScopeLookup[pNpsn]) {
+          schoolScopeLookup[pNpsn] = {
+            cabdin: text_(src.profiles[pr][COL_UNIT.CABDIN]),
+            kabKota: text_(src.profiles[pr][COL_UNIT.KAB_KOTA])
+          };
+        }
+      }
+    }
+
+    var senderRole = account.role === 'ADMIN' ? 'ADMIN PROVINSI' : 'CABANG DINAS';
+    var senderName = account.role === 'ADMIN'
+      ? (account.namaOperator || 'Administrator Pajak Disdik Provsu')
+      : ((cabScope && cabScope.name) ? cabScope.name : (account.namaOperator || account.npsn));
+
+    var seenNpsn = {};
+    var validTargets = [];
+    for (var t = 0; t < rawTargets.length; t++) {
+      var item = rawTargets[t] || {};
+      var tNpsn = text_(item.npsn || item).replace(/^'+/, '');
+      if (!tNpsn || seenNpsn[tNpsn]) continue;
+      seenNpsn[tNpsn] = true;
+
+      if (isCabSender) {
+        var info = schoolScopeLookup[tNpsn] || { cabdin: item.cabangDinas || '', kabKota: item.kabKota || '' };
+        if (!isSchoolInCabdisScope_(info.cabdin, info.kabKota, cabScope)) {
+          throw new Error('Akses ditolak: Sekolah dengan NPSN ' + tNpsn + ' berada di luar wilayah binaan ' + senderName + '.');
+        }
+      }
+      validTargets.push(tNpsn);
+    }
+
+    if (!validTargets.length) {
+      throw new Error('Tidak ada NPSN/Kode Unit valid pada daftar penerima notifikasi.');
+    }
+
+    lock.waitLock(15000);
+    var sheet = getOrCreateNotifSheet_();
+    var nowStamp = Utilities.formatDate(new Date(), 'Asia/Jakarta', 'dd/MM/yyyy HH:mm:ss');
+    var baseId = 'NTF-' + Date.now();
+    var newRows = [];
+
+    for (var k = 0; k < validTargets.length; k++) {
+      newRows.push([
+        baseId + '-' + (k + 1),
+        "'" + nowStamp,
+        "'" + validTargets[k],
+        senderRole,
+        senderName,
+        judul,
+        pesan,
+        'BELUM'
+      ]);
+    }
+
+    var startRow = sheet.getLastRow() + 1;
+    sheet.getRange(startRow, 1, newRows.length, NOTIF_COLS).setValues(newRows);
+    SpreadsheetApp.flush();
+    logAdminAction_(account.username, 'KIRIM_NOTIFIKASI', validTargets.length + ' tujuan (' + senderRole + ') | ' + judul);
+
+    return {
+      status: 'success',
+      sentCount: validTargets.length,
+      message: 'Notifikasi berhasil dikirim ke ' + validTargets.length + ' akun satuan pendidikan.'
+    };
+  } catch (err) {
+    return { status: 'error', message: err.message || String(err) };
+  } finally {
+    try { lock.releaseLock(); } catch (e) {}
+  }
+}
+
+function getMyNotifications(sessionToken) {
+  try {
+    var account = getSessionAccount_(sessionToken);
+    if (!account) throw new Error('Sesi tidak valid atau telah berakhir. Silakan login kembali.');
+
+    var myNpsn = text_(account.npsn).replace(/^'+/, '');
+    var sheet = getSheet_('Notifikasi Sekolah');
+    if (!sheet || sheet.getLastRow() < 2) {
+      return { status: 'success', unreadCount: 0, items: [] };
+    }
+
+    var rows = getSafeSheetValues_(sheet, 2, 1, NOTIF_COLS, 1);
+    var unreadCount = 0;
+    var items = [];
+    for (var i = rows.length - 1; i >= 0; i--) {
+      var r = rows[i];
+      var rNpsn = text_(r[COL_NOTIF.NPSN_TUJUAN]).replace(/^'+/, '');
+      if (rNpsn !== myNpsn) continue;
+      var isRead = text_(r[COL_NOTIF.STATUS_BACA]).toUpperCase() === 'SUDAH';
+      if (!isRead) unreadCount++;
+      if (items.length < 50) {
+        items.push({
+          id: text_(r[COL_NOTIF.ID]),
+          waktu: text_(r[COL_NOTIF.WAKTU]).replace(/^'+/, ''),
+          npsnTujuan: rNpsn,
+          pengirimRole: text_(r[COL_NOTIF.PENGIRIM_ROLE]),
+          pengirimNama: text_(r[COL_NOTIF.PENGIRIM_NAMA]),
+          judul: text_(r[COL_NOTIF.JUDUL]),
+          pesan: text_(r[COL_NOTIF.PESAN]),
+          sudahDibaca: isRead
+        });
+      }
+    }
+
+    return { status: 'success', unreadCount: unreadCount, items: items };
+  } catch (err) {
+    return { status: 'error', message: err.message || String(err) };
+  }
+}
+
+function markNotificationsRead(sessionToken, notifIdOrAll) {
+  var lock = LockService.getScriptLock();
+  try {
+    var account = getSessionAccount_(sessionToken);
+    if (!account) throw new Error('Sesi tidak valid atau telah berakhir. Silakan login kembali.');
+
+    var myNpsn = text_(account.npsn).replace(/^'+/, '');
+    var targetId = text_(notifIdOrAll || 'ALL');
+    var markAll = targetId.toUpperCase() === 'ALL';
+
+    var sheet = getSheet_('Notifikasi Sekolah');
+    if (!sheet || sheet.getLastRow() < 2) {
+      return { status: 'success', updatedCount: 0, unreadCount: 0 };
+    }
+
+    lock.waitLock(10000);
+    var totalDataRows = sheet.getLastRow() - 1;
+    var rows = sheet.getRange(2, 1, totalDataRows, NOTIF_COLS).getDisplayValues();
+    var statusCol = [];
+    var updatedCount = 0;
+    var unreadCount = 0;
+
+    for (var i = 0; i < rows.length; i++) {
+      var curId = text_(rows[i][COL_NOTIF.ID]);
+      var curNpsn = text_(rows[i][COL_NOTIF.NPSN_TUJUAN]).replace(/^'+/, '');
+      var curStat = text_(rows[i][COL_NOTIF.STATUS_BACA]).toUpperCase() || 'BELUM';
+
+      if (curNpsn === myNpsn && curStat !== 'SUDAH' && (markAll || curId === targetId)) {
+        curStat = 'SUDAH';
+        updatedCount++;
+      }
+      if (curNpsn === myNpsn && curStat !== 'SUDAH') {
+        unreadCount++;
+      }
+      statusCol.push([curStat]);
+    }
+
+    if (updatedCount > 0) {
+      sheet.getRange(2, COL_NOTIF.STATUS_BACA + 1, totalDataRows, 1).setValues(statusCol);
+      SpreadsheetApp.flush();
+    }
+
+    return { status: 'success', updatedCount: updatedCount, unreadCount: unreadCount };
+  } catch (err) {
+    return { status: 'error', message: err.message || String(err) };
+  } finally {
+    try { lock.releaseLock(); } catch (e) {}
   }
 }
