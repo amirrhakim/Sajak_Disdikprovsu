@@ -3496,7 +3496,15 @@ function updateBatchNtpn(updates, sessionToken) {
 
     SpreadsheetApp.flush();
     try { lock.releaseLock(); } catch (e) {}
-    if (successCount > 0) invalidateTaxCaches_(affectedNpsns, false);
+    if (successCount === 0) {
+      return {
+        status: 'error',
+        count: 0,
+        updatedCount: 0,
+        message: 'Tidak ada transaksi yang dapat diperbarui karena data telah berubah atau tidak ditemukan. Silakan muat ulang Riwayat Pajak.'
+      };
+    }
+    invalidateTaxCaches_(affectedNpsns, false);
 
     return {
       status: 'success',
@@ -3796,10 +3804,10 @@ function exportPaketRekonsiliasiExcel(sessionToken, filters) {
     var cNo = 1;
     for (var k = 0; k < cdKeys.length; k++) {
       var cObj = cabdisMap[cdKeys[k]];
-      var pct = cObj.pajak > 0 ? (cObj.ntpnPaid / cObj.pajak) : 1;
+      var pct = cObj.pajak > 0 ? (cObj.ntpnPaid / cObj.pajak) : (cObj.txCount > 0 ? 1 : 0);
       html += '<tr><td style="text-align:center;">' + (cNo++) + '</td><td>' + escapeHtml(cObj.nama) + '</td><td class="num">' + cObj.txCount + '</td><td class="num">' + cObj.belanja + '</td><td class="num">' + cObj.pajak + '</td><td class="num">' + cObj.ntpnPaid + '</td><td class="pct">' + pct + '</td></tr>';
     }
-    var totalPct = grandPajak > 0 ? (grandNtpn / grandPajak) : 1;
+    var totalPct = grandPajak > 0 ? (grandNtpn / grandPajak) : (txs.length > 0 ? 1 : 0);
     html += '<tr class="subtotal"><td colspan="2" style="text-align:center;">TOTAL KESELURUHAN</td><td class="num">' + txs.length + '</td><td class="num">' + grandBelanja + '</td><td class="num">' + grandPajak + '</td><td class="num">' + grandNtpn + '</td><td class="pct">' + totalPct + '</td></tr></table><br><br>';
 
     // BAGIAN 2: REKAPITULASI PER SUMBER DANA
@@ -3909,17 +3917,21 @@ function archivePriorYearTransactions(sessionToken, targetYear) {
       var tglIso = formatDateIso(r[COL_REKAP.BPP_TANGGAL]);
       var tglSetorIso = formatDateIso(r[COL_REKAP.TGL_SETOR]);
 
-      // Kembalikan kolom nominal ke angka murni dan proteksi kolom kode/digit sebagai teks
+      // Kembalikan kolom nominal ke angka murni dan proteksi kolom kode/digit serta tanggal sebagai teks
       var prepared = r.slice();
+      var tglBillingIso = formatDateIso(r[COL_REKAP.TGL_BILLING]);
       prepared[COL_REKAP.NO] = parseSheetAmount_(r[COL_REKAP.NO]) || r[COL_REKAP.NO];
       prepared[COL_REKAP.NPSN] = r[COL_REKAP.NPSN] ? ("'" + text_(r[COL_REKAP.NPSN])) : '';
       prepared[COL_REKAP.CORETAX] = r[COL_REKAP.CORETAX] ? ("'" + text_(r[COL_REKAP.CORETAX])) : '';
       prepared[COL_REKAP.NPWP_REKANAN] = r[COL_REKAP.NPWP_REKANAN] ? ("'" + text_(r[COL_REKAP.NPWP_REKANAN])) : '';
+      prepared[COL_REKAP.BPP_TANGGAL] = tglIso ? ("'" + tglIso) : '';
       prepared[COL_REKAP.NILAI_PAJAK] = parseSheetAmount_(r[COL_REKAP.NILAI_PAJAK]);
+      prepared[COL_REKAP.TGL_BILLING] = tglBillingIso ? ("'" + tglBillingIso) : '';
       prepared[COL_REKAP.NO_BILLING] = r[COL_REKAP.NO_BILLING] ? ("'" + text_(r[COL_REKAP.NO_BILLING])) : '';
       prepared[COL_REKAP.NO_FAKTUR] = r[COL_REKAP.NO_FAKTUR] ? ("'" + text_(r[COL_REKAP.NO_FAKTUR])) : '';
       prepared[COL_REKAP.NO_BUPOT] = r[COL_REKAP.NO_BUPOT] ? ("'" + text_(r[COL_REKAP.NO_BUPOT])) : '';
       prepared[COL_REKAP.NTPN] = r[COL_REKAP.NTPN] ? ("'" + text_(r[COL_REKAP.NTPN])) : '';
+      prepared[COL_REKAP.TGL_SETOR] = tglSetorIso ? ("'" + tglSetorIso) : '';
       prepared[COL_REKAP.NILAI_BELANJA] = parseSheetAmount_(r[COL_REKAP.NILAI_BELANJA]);
 
       var isYearMatch = (tglIso && tglIso.indexOf(String(yr)) === 0) ||

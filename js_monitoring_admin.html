@@ -199,11 +199,11 @@
             var statusCell = '';
             if (sc.statusCode === 'MEMENUHI_SYARAT' || sc.statusKepatuhan === 'Memenuhi Syarat') {
                 statusCell =
-                    '<div class="inline-flex items-center px-2.5 py-1 bg-emerald-100 text-emerald-800 border border-emerald-200 rounded-full font-bold text-xs shadow-2xs">✅ Memenuhi Syarat</div>' +
+                    '<div class="inline-flex items-center px-2.5 py-1 bg-emerald-100 text-emerald-800 border border-emerald-200 rounded-full font-bold text-xs shadow-sm">✅ Memenuhi Syarat</div>' +
                     '<div class="text-[10px] text-emerald-700 font-medium mt-1">Pajak tertib ber-NTPN</div>';
             } else if (sc.statusCode === 'TRANSAKSI_BELUM_LENGKAP' || sc.statusKepatuhan === 'Transaksi Belum Lengkap') {
                 statusCell =
-                    '<div class="inline-flex items-center px-2.5 py-1 bg-amber-100 text-amber-900 border border-amber-300 rounded-full font-bold text-xs shadow-2xs">⚠️ Transaksi Belum Lengkap</div>' +
+                    '<div class="inline-flex items-center px-2.5 py-1 bg-amber-100 text-amber-900 border border-amber-300 rounded-full font-bold text-xs shadow-sm">⚠️ Transaksi Belum Lengkap</div>' +
                     '<div class="text-[11px] font-bold text-rose-700 mt-1" title="Pajak yang belum ber-NTPN">' +
                     'Belum NTPN: Rp ' + formatRibuan(sc.pajakBelumNtpn || sc.nominalBelumNtpn || 0) + ' (' + (sc.transaksiBelumNtpn || 0) + ' Tx)</div>';
             } else if (sc.statusCode === 'BELUM_ADA_TRANSAKSI' || sc.statusKepatuhan === 'Belum Ada Transaksi') {
@@ -1126,7 +1126,7 @@
                 var html = '';
                 for (var i = 0; i < active.length; i++) {
                     var it = active[i];
-                    html += '<span class="inline-flex items-center gap-1.5 px-2.5 py-1 bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs rounded-lg font-medium shadow-2xs">' +
+                    html += '<span class="inline-flex items-center gap-1.5 px-2.5 py-1 bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs rounded-lg font-medium shadow-sm">' +
                         '<span>' + escapeHtml(it.label) + ': <strong>' + escapeHtml(it.val) + '</strong></span>' +
                         '<button type="button" data-key="' + escapeHtml(it.key) + '" onclick="removeSpecificTxFilter(this.dataset.key)" title="Hapus filter ini" class="text-emerald-500 hover:text-rose-600 font-bold ml-0.5 cursor-pointer">✕</button>' +
                         '</span>';
@@ -1235,7 +1235,7 @@
                 '<tr><td colspan="8" class="p-8 text-center text-slate-400">' +
                 '<div class="text-base font-medium text-slate-600 mb-1">🔍 Tidak ada transaksi yang sesuai filter</div>' +
                 '<div class="text-xs text-slate-400 mb-3">Coba ubah kata kunci atau bersihkan pilihan filter Anda</div>' +
-                '<button type="button" onclick="resetAdminTxFilters()" class="px-3 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-xs font-semibold shadow-xs cursor-pointer">✕ Bersihkan Filter</button>' +
+                '<button type="button" onclick="resetAdminTxFilters()" class="px-3 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-xs font-semibold shadow-sm cursor-pointer">✕ Bersihkan Filter</button>' +
                 '</td></tr>';
         } else {
             for (var i = 0; i < res.items.length; i++) {
@@ -1602,7 +1602,7 @@
             body.innerHTML =
                 '<tr><td colspan="7" class="py-14 text-center text-slate-500">' +
                 '<div class="flex flex-col items-center justify-center gap-3">' +
-                '<div class="w-8 h-8 border-3 border-emerald-600 border-t-transparent rounded-full animate-spin"></div>' +
+                '<div class="w-8 h-8 border-2 border-emerald-600 border-t-transparent rounded-full animate-spin"></div>' +
                 '<span class="text-xs font-semibold text-slate-700">Menyaring data radar kepatuhan...</span>' +
                 '<span class="text-[11px] text-slate-400">Menghubungkan ke database SAJAK</span>' +
                 '</div></td></tr>';

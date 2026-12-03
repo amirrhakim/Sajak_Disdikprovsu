@@ -428,11 +428,36 @@
         lastSavedReceipt = null;
         adminEditing = false;
         editingRecordNo = '';
+        adminTxPage = 1;
+        adminSchoolPage = 1;
+        adminTransactionItems = [];
+        generatedAccountCredentials = [];
+        accountListCache = [];
+        currentAdminSchoolsList = [];
+        selectedNtpnItems = [];
+        parsedArkasItems = [];
+        adminTxAllData = null;
+        adminTxFiltered = [];
+        adminTxCacheTime = null;
         lockedPeriodsList = [];
         currentSchoolNotifs = [];
         currentDetailModalSchool = null;
         if (typeof arkasExistingTxCache !== 'undefined') arkasExistingTxCache = null;
         if (typeof arkasPrefetchPromise !== 'undefined') arkasPrefetchPromise = null;
+        if (typeof cabdisCurrentPage !== 'undefined') cabdisCurrentPage = 1;
+        if (typeof cabdisPageSize !== 'undefined') cabdisPageSize = -1;
+        if (typeof selectedAdminTxMap !== 'undefined') selectedAdminTxMap = {};
+        if (typeof sendNotifState !== 'undefined') sendNotifState = { targets: [], source: '', school: null };
+        if (typeof periodLockDraft !== 'undefined') periodLockDraft = [];
+        if (typeof adminAccountPage !== 'undefined') adminAccountPage = 1;
+        if (typeof adminAccountPageSize !== 'undefined') adminAccountPageSize = 50;
+        if ($('bulkNtpnBar')) $('bulkNtpnBar').classList.add('hidden');
+        if ($('adminTxBulkBar')) $('adminTxBulkBar').classList.add('hidden');
+        if ($('filterSearchRiwayat')) $('filterSearchRiwayat').value = '';
+        if ($('filterPajakRiwayat')) $('filterPajakRiwayat').value = '';
+        if ($('filterBulanBpp')) $('filterBulanBpp').value = '';
+        if ($('filterTahunBpp')) $('filterTahunBpp').value = '';
+        if ($('riwayatPageSize')) $('riwayatPageSize').value = '10';
         if ($('btnTopNotifications')) $('btnTopNotifications').classList.add('hidden');
         if ($('badgeUnreadNotif')) {
             $('badgeUnreadNotif').textContent = '0';
@@ -1101,6 +1126,9 @@
         }
         if (tabName === 'cabdisMonitoring' && !isCabdisAccount()) {
             tabName = 'formPajak';
+        }
+        if (tabName !== 'riwayatPajak' && typeof clearSelectedNtpn === 'function') {
+            clearSelectedNtpn();
         }
 
         var tabs = {

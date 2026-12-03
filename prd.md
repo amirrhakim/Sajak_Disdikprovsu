@@ -281,6 +281,19 @@ ZONA BAWAH: MASTER CONTEXT & LOGIKA SISTEM TERKINI (LIVING CONTEXT)
 * **Kontrol Jumlah Baris Tampilan Universal di Semua 5 Tabel Utama:**
   - Menambahkan dropdown **`Tampilkan: [10/20/25 / 50 / 100 / 200 / Semua]`** pada footer **Riwayat Pajak**, **Monitoring Cabdis**, **Rekap Transaksi Admin**, **Radar Kepatuhan Admin**, dan **Manajemen Akun Admin** agar pengguna tidak perlu klik *Berikutnya* berulang kali.
 
+### 10.8 Exhaustive Hardening Sweep & Zero-Defect Quality Gate (Sprint 13)
+* **Frontend & Alur Kerja (`js_core.html`, `js_operator.html`, `index.html`):**
+  - Menutup otomatis bilah melayang `#bulkNtpnBar` pada `switchTab()` saat meninggalkan tab Riwayat Pajak agar tidak pernah menutupi `#formStickySummaryBar`.
+  - Membersihkan 100% state sesi lintas-akun pada `clearAllUserState()` (termasuk cache Admin, filter Riwayat, dan modal draft).
+  - Menambahkan `stripStructuredKetTagsClient_()` agar kolom *Keterangan* bersih dari tag teknis saat mode edit, dan `isUnitTargetNpsn_()` agar Admin yang mengedit transaksi `E-Katalog` Unit Dinas tidak mengubah platform menjadi `SIPLah`.
+  - Mengubah default `#filterTahunBpp` menjadi **Semua Tahun** agar transaksi lintas tahun (2025/2026/2027) langsung terlihat.
+* **Backend & Integritas Data (`code.gs`):**
+  - Memproteksi 3 kolom tanggal (`BPP_TANGGAL`, `TGL_BILLING`, `TGL_SETOR`) dengan tanda petik tunggal (`'`) pada `archivePriorYearTransactions()`.
+  - Memperbaiki rasio kepatuhan Excel Rekonsiliasi BPK untuk Cabang Dinas bertransaksi `0` menjadi **`0.0%`** (bukan `100.0%`), serta menambahkan guard error informatif jika `updateBatchNtpn()` menemukan 0 baris cocok.
+* **Kompatibilitas Tailwind CDN v3 & Mobile UX (`index.html`, `js_monitoring_admin.html`):**
+  - Mengganti seluruh 17 titik kelas Tailwind v4 non-standar (`border-3`, `shadow-xs`, `shadow-2xs`, `py-4.5`, `focus:outline-hidden`) ke kelas baku Tailwind v3, melengkapi `max-h-[90vh] overflow-y-auto` pada 100% modal, dan menambah opsi `Semua Tahun` & `2027` pada modal Rekonsiliasi BPK.
+
+
 
 
 

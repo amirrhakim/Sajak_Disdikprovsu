@@ -254,7 +254,8 @@
         }
 
         var isSiplah = ($('p_jalurBelanja') && $('p_jalurBelanja').value === 'SIPLAH');
-        var unit = isUnit();
+        var targetNpsnCheck = String($('p_npsn') ? $('p_npsn').value : '').trim();
+        var unit = adminEditing ? isUnitTargetNpsn_(targetNpsnCheck) : isUnit();
         var defaultPlatform = unit ? 'E-Katalog' : 'SIPLah';
         var fieldsToValidate = [];
         var noInvoiceSiplah = '';
@@ -395,6 +396,23 @@
         return invVal;
     }
 
+    /** Mendeteksi apakah kode NPSN/Unit target adalah Unit Dinas / Cabang Dinas (penting saat Admin mengedit transaksi) */
+    function isUnitTargetNpsn_(code) {
+        var c = String(code || '').trim().toUpperCase();
+        if (!c) return false;
+        if (/^(?:CABDIS|CABDIN)[-\s_]*\d+$/i.test(c)) return true;
+        return ['SEKRETARIAT', 'BID-SMA', 'BID-SMK', 'BID-PKLK', 'BID-PTK', 'UPTD-TIK'].indexOf(c) !== -1;
+    }
+
+    /** Membersihkan tag teknis terstruktur [SIPLah]/[E-Katalog]/[ARKAS]/[SIPD]/[INV] agar kolom Keterangan bersih saat edit */
+    function stripStructuredKetTagsClient_(rawKet) {
+        var s = String(rawKet || '');
+        s = s.replace(/\[(?:SIPLah|E-Katalog)\]/gi, '');
+        s = s.replace(/\[(?:ARKAS|SIPD):\s*[^\]]*\]/gi, '');
+        s = s.replace(/\[INV:\s*[^\]]*\]/gi, '');
+        return s.replace(/\s+/g, ' ').trim();
+    }
+
     function fillRekapForm(item) {
         $('p_editRowIdx').value = item.rowIdx || '';
         if ($('p_jalurBelanja')) {
@@ -422,7 +440,7 @@
         $('p_ntpn').value = item.ntpn || '';
         $('p_tanggalSetor').value = item.tanggalSetor || '';
         setSelectValue('p_sumberDana', item.sumberDana);
-        $('p_ket').value = item.ket || '';
+        $('p_ket').value = stripStructuredKetTagsClient_(item.ket);
         if ($('p_noArkas')) $('p_noArkas').value = item.noArkas || '';
         if ($('p_linkBukti')) $('p_linkBukti').value = item.linkBukti || '';
         refreshDigitBadges('p_');
