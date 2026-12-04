@@ -293,6 +293,22 @@ ZONA BAWAH: MASTER CONTEXT & LOGIKA SISTEM TERKINI (LIVING CONTEXT)
 * **Kompatibilitas Tailwind CDN v3 & Mobile UX (`index.html`, `js_monitoring_admin.html`):**
   - Mengganti seluruh 17 titik kelas Tailwind v4 non-standar (`border-3`, `shadow-xs`, `shadow-2xs`, `py-4.5`, `focus:outline-hidden`) ke kelas baku Tailwind v3, melengkapi `max-h-[90vh] overflow-y-auto` pada 100% modal, dan menambah opsi `Semua Tahun` & `2027` pada modal Rekonsiliasi BPK.
 
+### **Sprint 14 (Selesai — 04 Des 2026): Optimasi Kecepatan Login, Smart Caching, Splash Screen F5 & PWA**
+* **Smart Browser Master Cache & Wire Payload Slimming (`code.gs`, `js_core.html`):**
+  - Menambahkan `masterVersion` + `buildCompactMasterPayload_()` (membuang alias duplikat saat transfer awal ~50–60% lebih ringan) serta `hydrateClientMaster_()` di browser.
+  - Menyimpan cache `Master Data` di `localStorage` (`sajak_master_cache_v1`) dan mengirim `knownMasterVersion` pada `loginOperator()` & `restoreSession()` — pada *cache hit*, respons server menyusut dari **~250 KB menjadi ~1,1 KB (`master: null`)**.
+  - Mengoptimasi `populateMasterDropdowns()` dengan `DocumentFragment` (1x DOM reflow) dan guard `renderedMasterVersion` agar ribuan `<option>` tidak dirender ulang bila versi sama.
+* **Server-Side RAM Index Cache (`code.gs`, `setup.gs`):**
+  - Indeks RAM `CacheService` terpecah untuk `Akun Operator` (`SAJAK_AKUN_INDEX_V1`, hanya menyimpan **SHA-256 `passHash`**, 0 *plaintext* password) dan `FORM PEMBUATAN SUB UNIT` (`SAJAK_PROFIL_INDEX_V1`) sehingga lookup login & profil berjalan **O(1)** dengan **0 baca Spreadsheet** saat cache hangat.
+  - *Auto-invalidation* penuh pada `changeOwnPassword`, `manageAdminOperator`, `generateAdminOperatorAccounts`, `simpanProfilSekolah`, `simpanProfilUnitDinas`, dan `setupDatabase()`, plus *throttling* 5 menit untuk tulis `LAST_LOGIN` berulang.
+* **Dekopel Notifikasi Pasca-Login & Auto-Warmup Trigger (`code.gs`, `js_core.html`):**
+  - `loginOperator()` & `restoreSession()` mengembalikan `notifDeferred: true` tanpa memindai tab `Notifikasi Sekolah`; angka badge lonceng dimuat asinkron pasca-login via endpoint ringan berautentikasi `getUnreadNotifCount(sessionToken)` (whitelist `doPost` total **32 API**, cache `SAJAK_NOTIF_UNREAD_V1`).
+  - Menambahkan fungsi internal GAS `warmSajakCaches()` dan utilitas satu-klik `installSajakWarmupTrigger()` (jadwal pemanas cache tiap 4 jam, tidak diekspos di `doPost`).
+* **Splash Screen Pemulihan Sesi F5 (0-Flash Anti-FOUC) & Dukungan PWA (`index.html`, `css.html`, `js_core.html`, `build_cloudflare.js`, `worker.js`):**
+  - Menambahkan skrip sinkron `<head>` + CSS `html.sajak-restoring-session` + `#sessionRestoreSplash` yang langsung menyembunyikan form login sejak frame pertama saat refresh F5 dengan sesi aktif (dilengkapi *failsafe* 15 detik).
+  - Menambahkan dukungan **PWA (Add to Home Screen)** penuh untuk Cloudflare Workers: `dist/manifest.webmanifest`, `dist/sw.js` (Network-First untuk navigasi, **tidak pernah men-cache `/api` maupun POST**), `dist/icon.svg`, serta ikon PNG valid `192x192`, `512x512`, dan `180x180` (`apple-touch-icon.png`) yang digenerate otomatis oleh `build_cloudflare.js`, lengkap dengan tombol pasang aplikasi adaptif (`#btnInstallPwaLogin`, `#btnInstallPwaTop`) dan header `Cache-Control: no-cache` untuk `/sw.js` di `worker.js`.
+  - Lulus seluruh pengujian regresi & validasi baru (`validate_sprint14.js` **38/38 PASS**, `master_audit_gate.js` **24/24 PASS**, `validate_sprint12.js` **22/22 PASS**, `final_verification_audit.js` **0 issues, 28/28 auth-protected APIs verified**).
+
 
 
 

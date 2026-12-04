@@ -135,7 +135,20 @@ export default {
       return handleApiRequest(request, env);
     }
     if (env && env.ASSETS && typeof env.ASSETS.fetch === 'function') {
-      return env.ASSETS.fetch(request);
+      const assetResp = await env.ASSETS.fetch(request);
+      if (url.pathname === '/sw.js') {
+        const headers = new Headers(assetResp.headers);
+        headers.set('Cache-Control', 'no-cache, no-store, must-revalidate');
+        headers.set('Service-Worker-Allowed', '/');
+        return new Response(assetResp.body, { status: assetResp.status, statusText: assetResp.statusText, headers });
+      }
+      if (url.pathname === '/manifest.webmanifest') {
+        const headers = new Headers(assetResp.headers);
+        headers.set('Content-Type', 'application/manifest+json; charset=utf-8');
+        headers.set('Cache-Control', 'public, max-age=3600');
+        return new Response(assetResp.body, { status: assetResp.status, statusText: assetResp.statusText, headers });
+      }
+      return assetResp;
     }
     return new Response('Static assets binding (ASSETS) tidak tersedia.', { status: 500 });
   }

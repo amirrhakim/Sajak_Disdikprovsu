@@ -4,7 +4,20 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#065f46">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="SAJAK">
+  <!-- SAJAK_PWA_HEAD_PLACEHOLDER -->
   <title>Sistem Rekapitulasi Pajak Satuan Pendidikan</title>
+  <script>
+    try {
+      if (window.sessionStorage && sessionStorage.getItem('sajak_active_session_token')) {
+        document.documentElement.classList.add('sajak-restoring-session');
+      }
+    } catch (e) {}
+  </script>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="preconnect" href="https://cdn.tailwindcss.com">
@@ -19,6 +32,29 @@
   <!-- ================= TOAST NOTIFIKASI KUSTOM ================= -->
   <div id="toastContainer"
     class="fixed top-4 right-4 z-[90] flex flex-col gap-2 max-w-sm w-full pointer-events-none px-4 sm:px-0"></div>
+
+  <!-- ================= SPLASH SCREEN PEMULIHAN SESI F5 (SPRINT 14) ================= -->
+  <div id="sessionRestoreSplash"
+    class="hidden fixed inset-0 z-[80] flex items-center justify-center p-6 bg-gradient-to-br from-emerald-900 via-emerald-800 to-slate-900 text-white">
+    <div class="text-center max-w-xs w-full space-y-5">
+      <div
+        class="mx-auto w-16 h-16 rounded-2xl bg-white/10 border border-emerald-400/30 shadow-xl flex items-center justify-center backdrop-blur-sm">
+        <svg class="w-9 h-9 text-emerald-200" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8"
+            d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4">
+          </path>
+        </svg>
+      </div>
+      <div>
+        <p class="text-lg font-black tracking-tight text-white">SAJAK</p>
+        <p class="text-[11px] font-medium text-emerald-200/90 mt-0.5">Dinas Pendidikan Provinsi Sumatera Utara</p>
+      </div>
+      <div class="flex items-center justify-center gap-2.5 bg-white/10 border border-white/15 rounded-full px-4 py-2">
+        <span class="spinner"></span>
+        <span class="text-xs font-semibold text-emerald-50">Memulihkan sesi aktif Anda...</span>
+      </div>
+    </div>
+  </div>
 
   <!-- ================= LAYAR LOGIN ================= -->
   <div id="loginView"
@@ -108,6 +144,13 @@
 
       <!-- Footer Info -->
       <div class="mt-6 pt-4 border-t border-slate-100 text-center">
+        <div id="pwaInstallLoginWrap" class="hidden mb-3">
+          <button type="button" id="btnInstallPwaLogin" onclick="triggerPwaInstall()"
+            class="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 text-xs font-bold transition-all cursor-pointer shadow-sm">
+            <span>📲</span>
+            <span>Pasang Aplikasi SAJAK di Perangkat</span>
+          </button>
+        </div>
         <p class="text-[11px] text-slate-400 font-medium">
           Pemerintah Provinsi Sumatera Utara • Dinas Pendidikan
         </p>
@@ -160,6 +203,14 @@
             </button>
           </nav>
 
+          <button type="button" id="btnInstallPwaTop" onclick="triggerPwaInstall()"
+            title="Pasang Aplikasi SAJAK di HP / Desktop (PWA)"
+            class="hidden p-2 bg-emerald-950/40 hover:bg-emerald-700 text-emerald-100 hover:text-white rounded-xl transition-all shrink-0 cursor-pointer">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                d="M4 16v2a2 2 0 002 2h12a2 2 0 002-2v-2M7 10l5 5m0 0l5-5m-5 5V3"></path>
+            </svg>
+          </button>
           <button type="button" id="btnTopNotifications" onclick="openSchoolNotificationsModal()"
             title="Kotak Masuk Pengingat dari Admin &amp; Cabang Dinas"
             class="hidden relative p-2 bg-emerald-950/40 hover:bg-emerald-700 text-emerald-100 hover:text-white rounded-xl transition-all shrink-0 cursor-pointer">

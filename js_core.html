@@ -111,6 +111,189 @@
      *    atau window.SAJAK_GAS_API_URL (direct GAS Web App URL).
      */
     var SESSION_STORAGE_KEY = 'sajak_active_session_token';
+    var MASTER_CACHE_STORAGE_KEY = 'sajak_master_cache_v1';
+    var renderedMasterVersion = '';
+    var deferredPwaPrompt = null;
+    var splashFailsafeTimer = null;
+
+    function hideSessionRestoreSplash_() {
+        if (splashFailsafeTimer) {
+            clearTimeout(splashFailsafeTimer);
+            splashFailsafeTimer = null;
+        }
+        try { document.documentElement.classList.remove('sajak-restoring-session'); } catch (e) {}
+        var splash = $('sessionRestoreSplash');
+        if (splash) splash.classList.add('hidden');
+    }
+
+    /** Rekonstruksi alias lookup Master Data di memori browser dari paket wire ringkas Sprint 14 */
+    function hydrateClientMaster_(raw) {
+        if (!raw || typeof raw !== 'object') return {};
+        var m = Object.assign({}, raw);
+        var rekList = Array.isArray(m.rekananList) ? m.rekananList : (Array.isArray(m.rekanan) ? m.rekanan : []);
+        m.rekananList = rekList;
+        m.rekanan = rekList;
+        if (!m.rekananMap || typeof m.rekananMap !== 'object' || Object.keys(m.rekananMap).length === 0) {
+            var rMap = {};
+            for (var i = 0; i < rekList.length; i++) {
+                var rk = rekList[i];
+                if (rk && rk.nama) rMap[String(rk.nama).trim().toUpperCase()] = rk;
+            }
+            m.rekananMap = rMap;
+        }
+        var sekList = Array.isArray(m.sekolahList) ? m.sekolahList : [];
+        var nMap = (m.npsnMap && typeof m.npsnMap === 'object') ? m.npsnMap : {};
+        for (var j = 0; j < sekList.length; j++) {
+            var s = sekList[j];
+            if (!s) continue;
+            if (!s.namaSekolah && s.nama) s.namaSekolah = s.nama;
+            if (!s.nama && s.namaSekolah) s.nama = s.namaSekolah;
+            if (!s.cabangDinas && s.cabdin) s.cabangDinas = s.cabdin;
+            if (!s.cabdin && s.cabangDinas) s.cabdin = s.cabangDinas;
+            if (s.npsn && !nMap[s.npsn]) nMap[s.npsn] = s;
+        }
+        m.sekolahList = sekList;
+        m.npsnMap = nMap;
+        var objList = Array.isArray(m.objekPajakList) ? m.objekPajakList : (Array.isArray(m.objekPajak) ? m.objekPajak : []);
+        m.objekPajakList = objList;
+        m.objekPajak = objList;
+        var wilList = Array.isArray(m.wilayahBinaanList) ? m.wilayahBinaanList : (Array.isArray(m.wilayahBinaan) ? m.wilayahBinaan : []);
+        m.wilayahBinaanList = wilList;
+        m.wilayahBinaan = wilList;
+        m.subUnitDinasByCode = m.subUnitDinasByCode || m.subUnitDinas || {};
+        m.subUnitDinas = m.subUnitDinasByCode;
+        return m;
+    }
+
+    function readCachedMaster_() {
+        try {
+            if (!window.localStorage) return null;
+            var raw = localStorage.getItem(MASTER_CACHE_STORAGE_KEY);
+            if (!raw) return null;
+            var parsed = JSON.parse(raw);
+            if (!parsed || !parsed.version || !parsed.data || typeof parsed.data !== 'object') return null;
+            if (!Array.isArray(parsed.data.pengadaan) || !Array.isArray(parsed.data.sekolahList) || parsed.data.sekolahList.length === 0) return null;
+            return parsed;
+        } catch (e) {
+            return null;
+        }
+    }
+
+    function saveCachedMaster_(version, compactMaster) {
+        try {
+            if (!window.localStorage || !version || !compactMaster || typeof compactMaster !== 'object') return;
+            localStorage.setItem(MASTER_CACHE_STORAGE_KEY, JSON.stringify({
+                version: String(version),
+                savedAt: Date.now(),
+                data: compactMaster
+            }));
+        } catch (e) {
+            // Aman di mode Private/Incognito atau kuota storage penuh
+        }
+    }
+
+    function resolveSessionMaster_(res) {
+        var ver = String((res && (res.masterVersion || (res.master && res.master.masterVersion))) || '');
+        if (res && res.master && typeof res.master === 'object') {
+            if (ver) saveCachedMaster_(ver, res.master);
+            var hydratedFresh = hydrateClientMaster_(res.master);
+            if (ver && !hydratedFresh.masterVersion) hydratedFresh.masterVersion = ver;
+            res.master = hydratedFresh;
+            return hydratedFresh;
+        }
+        var cached = readCachedMaster_();
+        if (cached && cached.data) {
+            var hydratedCached = hydrateClientMaster_(cached.data);
+            hydratedCached.masterVersion = ver || cached.version;
+            res.master = hydratedCached;
+            return hydratedCached;
+        }
+        // Self-healing fallback jika cache lokal terhapus di tengah perjalanan
+        res.master = hydrateClientMaster_({});
+        callGasServer_('getMasterData', [], function (freshMaster) {
+            if (freshMaster && typeof freshMaster === 'object' && sessionData) {
+                var fVer = String(freshMaster.masterVersion || '');
+                if (fVer) saveCachedMaster_(fVer, freshMaster);
+                var hydrated = hydrateClientMaster_(freshMaster);
+                sessionData.master = hydrated;
+                populateMasterDropdowns(hydrated);
+                if (sessionData.role === 'ADMIN' && typeof populateAdminFilters === 'function') {
+                    populateAdminFilters(hydrated);
+                } else if (typeof applyRoleLabels === 'function') {
+                    applyRoleLabels();
+                }
+            }
+        }, function () {});
+        return res.master;
+    }
+
+    function fetchDeferredUnreadNotifs_(tokenSnapshot, isRestored) {
+        if (!tokenSnapshot) return;
+        setTimeout(function () {
+            if (!sessionData || String(sessionData.sessionToken) !== String(tokenSnapshot) || sessionData.role === 'ADMIN') return;
+            callGasServer_('getUnreadNotifCount', [String(tokenSnapshot)], function (nRes) {
+                if (!sessionData || String(sessionData.sessionToken) !== String(tokenSnapshot)) return;
+                if (nRes && nRes.status === 'success') {
+                    var cnt = Number(nRes.unreadCount || 0);
+                    updateUnreadNotifBadge_(cnt);
+                    if (cnt > 0 && !isRestored) {
+                        showToast('🔔 Anda memiliki ' + cnt + ' pesan pengingat belum dibaca dari Admin / Cabang Dinas. Klik ikon lonceng di kanan atas.', 'info');
+                    }
+                }
+            }, function () {});
+        }, 150);
+    }
+
+    function updatePwaInstallButtonsVisibility_(show) {
+        var wrapLogin = $('pwaInstallLoginWrap');
+        var btnTop = $('btnInstallPwaTop');
+        if (wrapLogin) wrapLogin.classList.toggle('hidden', !show);
+        if (btnTop) btnTop.classList.toggle('hidden', !show);
+    }
+
+    function triggerPwaInstall() {
+        if (!deferredPwaPrompt) {
+            showToast('Aplikasi SAJAK sudah terpasang atau gunakan menu browser "Add to Home Screen / Install App".', 'info', 4000);
+            return;
+        }
+        try {
+            deferredPwaPrompt.prompt();
+            deferredPwaPrompt.userChoice.then(function (choice) {
+                if (choice && choice.outcome === 'accepted') {
+                    updatePwaInstallButtonsVisibility_(false);
+                }
+                deferredPwaPrompt = null;
+            }).catch(function () {
+                deferredPwaPrompt = null;
+            });
+        } catch (e) {
+            deferredPwaPrompt = null;
+        }
+    }
+
+    function initPwaSupport_() {
+        // Hanya aktif di mode Web Eksternal (Cloudflare Workers / HTTPS); nonaktif di iframe GAS
+        if (typeof google !== 'undefined' && google.script && google.script.run) return;
+        if (typeof window === 'undefined' || !window.location || !/^https?:$/i.test(window.location.protocol)) return;
+
+        var isStandalone = (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) || Boolean(window.navigator.standalone);
+        if (!isStandalone) {
+            window.addEventListener('beforeinstallprompt', function (ev) {
+                ev.preventDefault();
+                deferredPwaPrompt = ev;
+                updatePwaInstallButtonsVisibility_(true);
+            });
+            window.addEventListener('appinstalled', function () {
+                deferredPwaPrompt = null;
+                updatePwaInstallButtonsVisibility_(false);
+                showToast('📲 Aplikasi SAJAK berhasil dipasang di perangkat Anda!', 'success', 3500);
+            });
+        }
+
+        if ('serviceWorker' in navigator) {
+            navigator.serviceWorker.register('/sw.js', { scope: '/' }).catch(function () {});
+        }
+    }
 
     function isExpiredSessionResponse_(methodName, res) {
         if (!sessionData || methodName === 'loginOperator' || methodName === 'restoreSession' || methodName === 'logoutSession') return false;
@@ -128,6 +311,7 @@
         if ($('adminDashboard')) $('adminDashboard').classList.add('hidden');
         if ($('appView')) $('appView').classList.add('hidden');
         if ($('loginView')) $('loginView').classList.remove('hidden');
+        hideSessionRestoreSplash_();
         var errBox = $('loginError');
         if (errBox) {
             errBox.textContent = msg || 'Sesi login Anda telah berakhir. Draf isian tetap aman tersimpan — silakan masuk kembali.';
@@ -924,10 +1108,11 @@
 
     function applyAuthenticatedSession_(res, isRestored) {
         clearAllUserState();
+        var resolvedMaster = resolveSessionMaster_(res);
         sessionData = res;
         lockedPeriodsList = Array.isArray(res.lockedPeriods)
             ? res.lockedPeriods.slice()
-            : ((res.master && Array.isArray(res.master.lockedPeriods)) ? res.master.lockedPeriods.slice() : []);
+            : ((resolvedMaster && Array.isArray(resolvedMaster.lockedPeriods)) ? resolvedMaster.lockedPeriods.slice() : []);
         updateLockedPeriodsBadge_();
         try {
             if (res.sessionToken) sessionStorage.setItem(SESSION_STORAGE_KEY, String(res.sessionToken));
@@ -935,7 +1120,8 @@
 
         $('loginView').classList.add('hidden');
         $('appView').classList.remove('hidden');
-        populateMasterDropdowns(res.master);
+        hideSessionRestoreSplash_();
+        populateMasterDropdowns(resolvedMaster);
         $('btnTopPassword').classList.remove('hidden');
 
         if (res.role === 'ADMIN') {
@@ -944,19 +1130,24 @@
             $('operatorNav').classList.add('hidden');
             $('operatorWorkspace').classList.add('hidden');
             $('adminDashboard').classList.remove('hidden');
-            if (typeof populateAdminFilters === 'function') populateAdminFilters(res.master);
+            if (typeof populateAdminFilters === 'function') populateAdminFilters(resolvedMaster);
             if (typeof switchAdminTab === 'function') switchAdminTab('overview');
             if (typeof loadAdminOverview === 'function') loadAdminOverview();
             return;
         }
 
         if ($('btnTopNotifications')) $('btnTopNotifications').classList.remove('hidden');
-        var unreadInit = Number(res.unreadNotifCount || 0);
-        updateUnreadNotifBadge_(unreadInit);
-        if (unreadInit > 0 && !isRestored) {
-            setTimeout(function () {
-                showToast('🔔 Anda memiliki ' + unreadInit + ' pesan pengingat belum dibaca dari Admin / Cabang Dinas. Klik ikon lonceng di kanan atas.', 'info');
-            }, 400);
+        if (res.notifDeferred || res.unreadNotifCount === null || res.unreadNotifCount === undefined) {
+            updateUnreadNotifBadge_(0);
+            fetchDeferredUnreadNotifs_(res.sessionToken, isRestored);
+        } else {
+            var unreadInit = Number(res.unreadNotifCount || 0);
+            updateUnreadNotifBadge_(unreadInit);
+            if (unreadInit > 0 && !isRestored) {
+                setTimeout(function () {
+                    showToast('🔔 Anda memiliki ' + unreadInit + ' pesan pengingat belum dibaca dari Admin / Cabang Dinas. Klik ikon lonceng di kanan atas.', 'info');
+                }, 400);
+            }
         }
 
         applyRoleLabels();
@@ -1004,7 +1195,10 @@
         btn.innerHTML = '<span class="spinner"></span><span>Memverifikasi...</span>';
         errBox.classList.add('hidden');
 
-        callGasServer_('loginOperator', [user, pass], function (res) {
+        var cachedMaster = readCachedMaster_();
+        var knownMasterVer = cachedMaster ? cachedMaster.version : '';
+
+        callGasServer_('loginOperator', [user, pass, knownMasterVer], function (res) {
             btn.disabled = false;
             btn.innerHTML = LOGIN_BTN_DEFAULT_HTML;
             if (!res || res.status !== 'success') {
@@ -1026,14 +1220,25 @@
         try {
             savedToken = sessionStorage.getItem(SESSION_STORAGE_KEY) || '';
         } catch (e) {}
-        if (!savedToken) return;
+        if (!savedToken) {
+            hideSessionRestoreSplash_();
+            return;
+        }
+
+        // Pengaman failsafe agar Splash Screen F5 tidak pernah tertahan selamanya jika jaringan terputus
+        splashFailsafeTimer = setTimeout(function () {
+            hideSessionRestoreSplash_();
+        }, 15000);
 
         var btn = $('btnLogin');
         if (btn) {
             btn.disabled = true;
             btn.innerHTML = '<span class="spinner"></span><span>Memulihkan sesi aktif...</span>';
         }
-        callGasServer_('restoreSession', [savedToken], function (res) {
+        var cachedMaster = readCachedMaster_();
+        var knownMasterVer = cachedMaster ? cachedMaster.version : '';
+
+        callGasServer_('restoreSession', [savedToken, knownMasterVer], function (res) {
             if (btn) {
                 btn.disabled = false;
                 btn.innerHTML = LOGIN_BTN_DEFAULT_HTML;
@@ -1042,16 +1247,19 @@
                 applyAuthenticatedSession_(res, true);
             } else {
                 try { sessionStorage.removeItem(SESSION_STORAGE_KEY); } catch (e) {}
+                hideSessionRestoreSplash_();
             }
         }, function () {
             if (btn) {
                 btn.disabled = false;
                 btn.innerHTML = LOGIN_BTN_DEFAULT_HTML;
             }
+            hideSessionRestoreSplash_();
         });
     }
 
     function handleLogout() {
+        hideSessionRestoreSplash_();
         try { sessionStorage.removeItem(SESSION_STORAGE_KEY); } catch (e) {}
         if (sessionData && sessionData.sessionToken) {
             callGasServer_('logoutSession', [String(sessionData.sessionToken)], function () { }, function () { });
@@ -1152,14 +1360,31 @@
     }
 
     function populateMasterDropdowns(master) {
-        master = master || {};
+        master = hydrateClientMaster_(master || {});
+        var incomingVer = String(master.masterVersion || '');
+        var domAlreadyReady = Boolean(
+            incomingVer &&
+            renderedMasterVersion === incomingVer &&
+            $('datalistSekolah') &&
+            $('datalistSekolah').children.length > 0 &&
+            $('profilFormFields') &&
+            $('profilFormFields').children.length > 0
+        );
+
+        allObjekPajak = master.objekPajakList || [];
+        defaultRincianPajak = master.rincianPajak || [];
+        rekananMap = master.rekananMap || {};
+
+        if (domAlreadyReady) {
+            if (typeof renderObjekPajakDatalist === 'function') renderObjekPajakDatalist('');
+            return;
+        }
+
         fillDropdown('p_jenisPengadaan', master.pengadaan, '-- Pilih Jenis Pengadaan --');
         fillDropdown('p_bppJenisPajak', master.bppPajak, '-- Pilih Jenis Pajak BPP --');
         fillDropdown('p_sumberDana', master.sumberDana, '-- Pilih Sumber Dana --');
         fillDropdown('filterPajakRiwayat', master.bppPajak, 'Semua Jenis Pajak BPP');
 
-        allObjekPajak = master.objekPajakList || [];
-        defaultRincianPajak = master.rincianPajak || [];
         if (typeof renderObjekPajakDatalist === 'function') renderObjekPajakDatalist('');
 
         buildProfileForms();
@@ -1167,45 +1392,57 @@
         fillDropdown('pf_cabangDinas', master.cabdin, '-- Pilih Cabang Dinas --');
 
         var wilList = $('datalistWilayahBinaan');
-        wilList.innerHTML = '';
-        (master.wilayahBinaanList || []).forEach(function (w) {
-            var o = document.createElement('option');
-            o.value = w;
-            wilList.appendChild(o);
-        });
+        if (wilList) {
+            wilList.innerHTML = '';
+            var wilFrag = document.createDocumentFragment();
+            (master.wilayahBinaanList || []).forEach(function (w) {
+                var o = document.createElement('option');
+                o.value = w;
+                wilFrag.appendChild(o);
+            });
+            wilList.appendChild(wilFrag);
+        }
 
         var dList = $('datalistSekolah');
-        dList.innerHTML = '';
         schoolMap = {};
-        (master.sekolahList || []).forEach(function (s) {
-            var sNama = String(s.nama || s.namaSekolah || '').trim();
-            if (!sNama) return;
-            var sUpper = sNama.toUpperCase();
-            if (sUpper.indexOf('PROVINSI SUMATERA UTARA') !== -1 ||
-                sUpper.indexOf('PEMERINTAH PROVINSI') !== -1 ||
-                sUpper.indexOf('DINAS PENDIDIKAN') !== -1 ||
-                sUpper.indexOf('TAHUN 202') !== -1 ||
-                sUpper.indexOf('CABANG WILAYAH') !== -1) {
-                return;
-            }
-            schoolMap[sNama.toUpperCase()] = s;
-            var opt = document.createElement('option');
-            opt.value = sNama;
-            opt.label = (s.npsn ? s.npsn + ' - ' : '') + (s.kabKota ? s.kabKota : '');
-            dList.appendChild(opt);
-        });
+        if (dList) {
+            dList.innerHTML = '';
+            var sekFrag = document.createDocumentFragment();
+            (master.sekolahList || []).forEach(function (s) {
+                var sNama = String(s.nama || s.namaSekolah || '').trim();
+                if (!sNama) return;
+                var sUpper = sNama.toUpperCase();
+                if (sUpper.indexOf('PROVINSI SUMATERA UTARA') !== -1 ||
+                    sUpper.indexOf('PEMERINTAH PROVINSI') !== -1 ||
+                    sUpper.indexOf('DINAS PENDIDIKAN') !== -1 ||
+                    sUpper.indexOf('TAHUN 202') !== -1 ||
+                    sUpper.indexOf('CABANG WILAYAH') !== -1) {
+                    return;
+                }
+                schoolMap[sNama.toUpperCase()] = s;
+                var opt = document.createElement('option');
+                opt.value = sNama;
+                opt.label = (s.npsn ? s.npsn + ' - ' : '') + (s.kabKota ? s.kabKota : '');
+                sekFrag.appendChild(opt);
+            });
+            dList.appendChild(sekFrag);
+        }
 
         var rekList = $('datalistRekanan');
         if (rekList) {
             rekList.innerHTML = '';
+            var rekFrag = document.createDocumentFragment();
             (master.rekananList || master.rekanan || []).forEach(function (rk) {
                 var o = document.createElement('option');
                 o.value = rk.nama;
                 o.label = (rk.npwp ? 'NPWP: ' + rk.npwp : '') + (rk.alamat ? ' • ' + rk.alamat : '');
-                rekList.appendChild(o);
+                rekFrag.appendChild(o);
             });
+            rekList.appendChild(rekFrag);
         }
-        rekananMap = master.rekananMap || {};
+        if (incomingVer && (master.sekolahList || []).length > 0) {
+            renderedMasterVersion = incomingVer;
+        }
     }
 
     function handleRekananAutoFill(val) {
@@ -1386,6 +1623,7 @@
     });
 
     window.addEventListener('DOMContentLoaded', function () {
+        initPwaSupport_();
         tryRestoreSessionOnLoad_();
     });
 </script>

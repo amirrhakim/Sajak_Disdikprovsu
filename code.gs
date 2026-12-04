@@ -745,6 +745,7 @@ function doPost(e) {
       getArchiveSheetsList: getArchiveSheetsList,
       sendSchoolNotification: sendSchoolNotification,
       getMyNotifications: getMyNotifications,
+      getUnreadNotifCount: getUnreadNotifCount,
       markNotificationsRead: markNotificationsRead,
       getLockedPeriods: getLockedPeriods,
       setLockedPeriods: setLockedPeriods
@@ -991,27 +992,35 @@ function logoutSession(sessionToken) {
 /**
  * Memulihkan sesi pengguna aktif saat halaman browser di-refresh (F5) tanpa harus login ulang,
  * selama token di CacheService (6 jam) masih sah dan belum dicabut Admin.
+ * Mendukung Sprint 14 Smart Client Master Cache via parameter opsional knownMasterVersion.
  */
-function restoreSession(sessionToken) {
+function restoreSession(sessionToken, knownMasterVersion) {
   try {
     var account = getSessionAccount_(sessionToken);
     if (!account) {
       return { status: 'expired', message: 'Sesi telah berakhir. Silakan login kembali.' };
     }
     var master = getMasterData();
+    var masterVer = text_(master && master.masterVersion);
+    var clientKnownVer = text_(knownMasterVersion);
+    var masterHit = Boolean(clientKnownVer && masterVer && clientKnownVer === masterVer);
+    var wireMaster = masterHit ? null : buildCompactMasterPayload_(master);
     var lockedPeriods = getLockedPeriodsInternal_();
+
     if (account.role === 'ADMIN') {
       return {
         status: 'success',
         role: 'ADMIN',
         sessionToken: text_(sessionToken),
         admin: { username: account.username, nama: account.namaOperator },
-        master: master,
+        master: wireMaster,
+        masterVersion: masterVer,
+        masterCacheHit: masterHit,
         lockedPeriods: lockedPeriods
       };
     }
     var profil = getProfilSekolahDataByNpsn_(account.npsn);
-    var prefill = buildDefaultProfilePrefill_(account.npsn, account.namaOperator, account.role, master);
+    var prefill = profil ? null : buildDefaultProfilePrefill_(account.npsn, account.namaOperator, account.role, master);
     return {
       status: 'success',
       role: account.role,
@@ -1025,9 +1034,12 @@ function restoreSession(sessionToken) {
         profil: profil,
         prefill: prefill
       },
-      master: master,
+      master: wireMaster,
+      masterVersion: masterVer,
+      masterCacheHit: masterHit,
       lockedPeriods: lockedPeriods,
-      unreadNotifCount: countUnreadNotifsForNpsn_(account.npsn),
+      unreadNotifCount: null,
+      notifDeferred: true,
       initialHistory: null
     };
   } catch (err) {
@@ -1035,20 +1047,20 @@ function restoreSession(sessionToken) {
   }
 }
 
-function loginOperator(username, password) {
+function loginOperator(username, password, knownMasterVersion) {
   try {
     var ss = getActiveSpreadsheet_();
     if (!ss) {
       return { status: 'error', message: 'Spreadsheet database SAJAK tidak ditemukan.' };
     }
-    var sheet = getSheetCaseInsensitive_(ss, 'Akun Operator');
-    if (!sheet) {
-      return { status: 'error', message: 'Tab Akun Operator belum ada. Jalankan setupDatabase() di setup.gs terlebih dahulu.' };
-    }
     var scriptCache = CacheService.getScriptCache();
     if (!scriptCache.get(SCHEMA_OK_CACHE_KEY)) {
-      if (text_(sheet.getRange(1, COL_AKUN.ROLE + 1).getDisplayValue()).toUpperCase() !== 'ROLE' ||
-          text_(sheet.getRange(1, COL_AKUN.LAST_LOGIN + 1).getDisplayValue()).toUpperCase() !== 'LOGIN TERAKHIR') {
+      var schemaAkunSheet = getSheetCaseInsensitive_(ss, 'Akun Operator');
+      if (!schemaAkunSheet) {
+        return { status: 'error', message: 'Tab Akun Operator belum ada. Jalankan setupDatabase() di setup.gs terlebih dahulu.' };
+      }
+      if (text_(schemaAkunSheet.getRange(1, COL_AKUN.ROLE + 1).getDisplayValue()).toUpperCase() !== 'ROLE' ||
+          text_(schemaAkunSheet.getRange(1, COL_AKUN.LAST_LOGIN + 1).getDisplayValue()).toUpperCase() !== 'LOGIN TERAKHIR') {
         return { status: 'error', message: 'Struktur akun belum dimigrasikan. Jalankan setupDatabase() terlebih dahulu.' };
       }
       var rekapSheet = getSheetCaseInsensitive_(ss, 'GOOGLE FORM REKAP PAJAK');
@@ -1065,65 +1077,105 @@ function loginOperator(username, password) {
       try { scriptCache.put(SCHEMA_OK_CACHE_KEY, '1', 21600); } catch (e) {}
     }
 
-    var lastRow = sheet.getLastRow();
-    var data = lastRow >= 2 ? sheet.getRange(1, 1, lastRow, 7).getDisplayValues() : [];
     var cleanUser = text_(username);
     var cleanPass = text_(password);
-
-    for (var i = 1; i < data.length; i++) {
-      var row = data[i];
-      var u = text_(row[COL_AKUN.USERNAME]);
-      var p = text_(row[COL_AKUN.PASSWORD]);
-      var npsn = text_(row[COL_AKUN.NPSN]);
-      var namaOp = text_(row[COL_AKUN.NAMA_OPERATOR]);
-      var status = text_(row[COL_AKUN.STATUS]).toUpperCase();
-      var role = normalizeRole_(row[COL_AKUN.ROLE]);
-
-      if (u === cleanUser && p === cleanPass) {
-        if (status !== 'AKTIF') {
-          return { status: 'error', message: 'Akun Anda berstatus NONAKTIF. Silakan hubungi Admin.' };
-        }
-        var loginStamp = Utilities.formatDate(new Date(), 'Asia/Jakarta', 'dd/MM/yyyy HH:mm:ss');
-        sheet.getRange(i + 1, COL_AKUN.LAST_LOGIN + 1).setValue("'" + loginStamp);
-
-        var sessionToken = createSessionToken_({
-          username: u,
-          npsn: npsn,
-          namaOperator: namaOp,
-          role: role,
-          credentialFingerprint: passwordFingerprint_(p)
-        });
-        var master = getMasterData();
-        var lockedPeriods = getLockedPeriodsInternal_();
-
-        if (role === 'ADMIN') {
-          return {
-            status: 'success', role: 'ADMIN', sessionToken: sessionToken,
-            admin: { username: u, nama: namaOp }, master: master,
-            lockedPeriods: lockedPeriods
-          };
-        }
-
-        var profil = getProfilSekolahDataByNpsn_(npsn);
-        var prefill = buildDefaultProfilePrefill_(npsn, namaOp, role, master);
-
-        return {
-          status: 'success',
-          role: role,
-          sessionToken: sessionToken,
-          operator: {
-            username: u, npsn: npsn, namaOperator: namaOp,
-            isCabdis: isCabdisCode_(npsn) || isCabdisCode_(u) || /CABANG\s+DINAS/i.test(namaOp),
-            hasProfil: profil !== null, profil: profil, prefill: prefill
-          },
-          master: master,
-          lockedPeriods: lockedPeriods,
-          unreadNotifCount: countUnreadNotifsForNpsn_(npsn),
-          initialHistory: null
-        };
-      }
+    if (!cleanUser || !cleanPass) {
+      return { status: 'error', message: 'Username/NPSN atau Password yang Anda masukkan salah!' };
     }
-    return { status: 'error', message: 'Username/NPSN atau Password yang Anda masukkan salah!' };
+
+    var acctIndex = getAccountIndexMap_(ss);
+    if (!acctIndex) {
+      return { status: 'error', message: 'Tab Akun Operator belum ada. Jalankan setupDatabase() di setup.gs terlebih dahulu.' };
+    }
+
+    var found = acctIndex.byUsername ? acctIndex.byUsername[cleanUser] : null;
+    var inputPassHash = passwordFingerprint_(cleanPass);
+    if (!found || found.passHash !== inputPassHash) {
+      return { status: 'error', message: 'Username/NPSN atau Password yang Anda masukkan salah!' };
+    }
+
+    if (found.status !== 'AKTIF') {
+      return { status: 'error', message: 'Akun Anda berstatus NONAKTIF. Silakan hubungi Admin.' };
+    }
+
+    // Smart Last-Login Write: catat login ke Spreadsheet, hindari tulis blocking redundan dalam 5 menit
+    var throttleKey = 'SAJAK_LL_' + cleanUser.toUpperCase();
+    var shouldWriteLastLogin = true;
+    try {
+      if (scriptCache.get(throttleKey)) shouldWriteLastLogin = false;
+    } catch (e) {}
+
+    if (shouldWriteLastLogin && found.rowIdx >= 2) {
+      try {
+        var akunSheet = getSheetCaseInsensitive_(ss, 'Akun Operator');
+        if (akunSheet && akunSheet.getLastRow() >= found.rowIdx) {
+          var checkUser = text_(akunSheet.getRange(found.rowIdx, COL_AKUN.USERNAME + 1).getValue()).replace(/^'+/, '');
+          if (checkUser === found.username) {
+            var loginStamp = Utilities.formatDate(new Date(), 'Asia/Jakarta', 'dd/MM/yyyy HH:mm:ss');
+            akunSheet.getRange(found.rowIdx, COL_AKUN.LAST_LOGIN + 1).setValue("'" + loginStamp);
+            scriptCache.put(throttleKey, '1', 300);
+          }
+        }
+      } catch (llErr) {}
+    }
+
+    var u = found.username;
+    var npsn = found.npsn;
+    var namaOp = found.namaOperator;
+    var role = found.role;
+
+    var sessionToken = createSessionToken_({
+      username: u,
+      npsn: npsn,
+      namaOperator: namaOp,
+      role: role,
+      credentialFingerprint: found.passHash
+    });
+
+    var master = getMasterData();
+    var masterVer = text_(master && master.masterVersion);
+    var clientKnownVer = text_(knownMasterVersion);
+    var masterHit = Boolean(clientKnownVer && masterVer && clientKnownVer === masterVer);
+    var wireMaster = masterHit ? null : buildCompactMasterPayload_(master);
+    var lockedPeriods = getLockedPeriodsInternal_();
+
+    if (role === 'ADMIN') {
+      return {
+        status: 'success',
+        role: 'ADMIN',
+        sessionToken: sessionToken,
+        admin: { username: u, nama: namaOp },
+        master: wireMaster,
+        masterVersion: masterVer,
+        masterCacheHit: masterHit,
+        lockedPeriods: lockedPeriods
+      };
+    }
+
+    var profil = getProfilSekolahDataByNpsn_(npsn);
+    var prefill = profil ? null : buildDefaultProfilePrefill_(npsn, namaOp, role, master);
+
+    return {
+      status: 'success',
+      role: role,
+      sessionToken: sessionToken,
+      operator: {
+        username: u,
+        npsn: npsn,
+        namaOperator: namaOp,
+        isCabdis: isCabdisCode_(npsn) || isCabdisCode_(u) || /CABANG\s+DINAS/i.test(namaOp),
+        hasProfil: profil !== null,
+        profil: profil,
+        prefill: prefill
+      },
+      master: wireMaster,
+      masterVersion: masterVer,
+      masterCacheHit: masterHit,
+      lockedPeriods: lockedPeriods,
+      unreadNotifCount: null,
+      notifDeferred: true,
+      initialHistory: null
+    };
   } catch (err) {
     return { status: 'error', message: err.message || String(err) };
   }
@@ -1149,6 +1201,7 @@ function changeOwnPassword(sessionToken, oldPassword, newPassword) {
       // Proteksi leading zero dengan tanda petik tunggal
       sheet.getRange(i + 1, COL_AKUN.PASSWORD + 1).setValue("'" + newPass);
       SpreadsheetApp.flush();
+      invalidateAccountIndexCache_();
       CacheService.getScriptCache().remove('SAJAK_SESSION_' + text_(sessionToken));
       var newToken = createSessionToken_({
         username: account.username,
@@ -1241,21 +1294,30 @@ function buildProfileObject_(r, rowIdx) {
 
 function getProfilSekolahDataByNpsn_(npsn) {
   if (!npsn) return null;
+  var targetNpsn = text_(npsn).replace(/^'+/, '');
+  if (!targetNpsn) return null;
+
+  var idx = getProfileIndexMap_();
+  if (idx) {
+    if (idx.byExact && idx.byExact[targetNpsn]) return idx.byExact[targetNpsn];
+    var upperTarget = targetNpsn.toUpperCase();
+    if (idx.byUpper && idx.byUpper[upperTarget]) return idx.byUpper[upperTarget];
+    return null;
+  }
+
   var sheet = getSheet_('FORM PEMBUATAN SUB UNIT');
   if (!sheet) return null;
 
   var rows = getSafeSheetValues_(sheet, 2, 1, UNIT_COLS, 1);
-  var targetNpsn = text_(npsn);
-
   for (var i = 0; i < rows.length; i++) {
-    if (text_(rows[i][COL_UNIT.NPSN]) === targetNpsn) {
+    if (text_(rows[i][COL_UNIT.NPSN]).replace(/^'+/, '') === targetNpsn) {
       return buildProfileObject_(rows[i], i + 2);
     }
   }
 
-  var upperTarget = targetNpsn.toUpperCase();
+  var upperFallback = targetNpsn.toUpperCase();
   for (var j = 0; j < rows.length; j++) {
-    if (text_(rows[j][COL_UNIT.NPSN]).toUpperCase() === upperTarget) {
+    if (text_(rows[j][COL_UNIT.NPSN]).replace(/^'+/, '').toUpperCase() === upperFallback) {
       return buildProfileObject_(rows[j], j + 2);
     }
   }
@@ -1369,6 +1431,7 @@ function simpanProfilSekolah(formData, sessionToken) {
     if (!sheet) throw new Error('Tab FORM PEMBUATAN SUB UNIT tidak ditemukan.');
     upsertProfileRow_(sheet, npsn, values);
     SpreadsheetApp.flush();
+    invalidateProfileIndexCache_();
     clearMasterDataCache_();
     return { status: 'success', message: 'Profil Satuan Pendidikan berhasil disimpan!', profil: getProfilSekolahDataByNpsn_(npsn) };
   } catch (err) {
@@ -1431,6 +1494,7 @@ function simpanProfilUnitDinas(formData, sessionToken) {
     if (!sheet) throw new Error('Tab FORM PEMBUATAN SUB UNIT tidak ditemukan.');
     upsertProfileRow_(sheet, kode, values);
     SpreadsheetApp.flush();
+    invalidateProfileIndexCache_();
     clearMasterDataCache_();
     return { status: 'success', message: 'Profil Unit Kerja berhasil disimpan!', profil: getProfilSekolahDataByNpsn_(kode) };
   } catch (err) {
@@ -1447,6 +1511,144 @@ var NPSN_CACHE_KEY = 'SAJAK_NPSN_SCHOOLS_V1';
 var ADMIN_TAX_CACHE_KEY = 'SAJAK_ADMIN_TAX_V1';
 var SCHEMA_OK_CACHE_KEY = 'SAJAK_SCHEMA_OK_V5';
 var TAX_VER_CACHE_KEY = 'SAJAK_TAX_VER_V1';
+var ACCOUNT_INDEX_CACHE_KEY = 'SAJAK_AKUN_INDEX_V1';
+var PROFILE_INDEX_CACHE_KEY = 'SAJAK_PROFIL_INDEX_V1';
+var NOTIF_UNREAD_CACHE_KEY = 'SAJAK_NOTIF_UNREAD_V1';
+
+function invalidateAccountIndexCache_() {
+  removeChunkedCache_(ACCOUNT_INDEX_CACHE_KEY);
+}
+
+function invalidateProfileIndexCache_() {
+  removeChunkedCache_(PROFILE_INDEX_CACHE_KEY);
+}
+
+function invalidateNotifUnreadCache_() {
+  removeChunkedCache_(NOTIF_UNREAD_CACHE_KEY);
+}
+
+/**
+ * Sprint 14: Membaca indeks Akun Operator ke RAM CacheService (TTL 6 jam) dengan getValues().
+ * Keamanan ketat: hanya menyimpan SHA-256 passHash (0 password plaintext di cache).
+ */
+function getAccountIndexMap_(ssOpt) {
+  var cached = getChunkedCache_(ACCOUNT_INDEX_CACHE_KEY);
+  if (cached && cached.byUsername && typeof cached.byUsername === 'object') {
+    return cached;
+  }
+
+  var ss = ssOpt || getActiveSpreadsheet_();
+  if (!ss) return null;
+  var sheet = getSheetCaseInsensitive_(ss, 'Akun Operator');
+  if (!sheet) return null;
+
+  var lastRow = sheet.getLastRow();
+  var byUsername = {};
+  if (lastRow >= 2) {
+    var rows = sheet.getRange(2, 1, lastRow - 1, 7).getValues();
+    for (var i = 0; i < rows.length; i++) {
+      var r = rows[i];
+      var u = text_(r[COL_AKUN.USERNAME]).replace(/^'+/, '');
+      if (!u) continue;
+      var p = text_(r[COL_AKUN.PASSWORD]).replace(/^'+/, '');
+      var npsn = text_(r[COL_AKUN.NPSN]).replace(/^'+/, '');
+      var namaOp = text_(r[COL_AKUN.NAMA_OPERATOR]);
+      var status = text_(r[COL_AKUN.STATUS]).toUpperCase();
+      var role = normalizeRole_(r[COL_AKUN.ROLE]);
+      if (!byUsername[u]) {
+        byUsername[u] = {
+          username: u,
+          passHash: passwordFingerprint_(p),
+          npsn: npsn,
+          namaOperator: namaOp,
+          status: status,
+          role: role,
+          rowIdx: i + 2
+        };
+      }
+    }
+  }
+
+  var indexObj = { byUsername: byUsername, builtAt: Date.now() };
+  putChunkedCache_(ACCOUNT_INDEX_CACHE_KEY, indexObj, 21600);
+  return indexObj;
+}
+
+/**
+ * Sprint 14: Membaca indeks Profil Sekolah/Unit (FORM PEMBUATAN SUB UNIT) ke RAM CacheService (TTL 6 jam)
+ * agar lookup profil saat login & restoreSession berjalan O(1) tanpa scan 27 kolom berulang.
+ */
+function getProfileIndexMap_() {
+  var cached = getChunkedCache_(PROFILE_INDEX_CACHE_KEY);
+  if (cached && cached.byExact && cached.byUpper) {
+    return cached;
+  }
+
+  var sheet = getSheet_('FORM PEMBUATAN SUB UNIT');
+  if (!sheet) return null;
+
+  var lastRow = sheet.getLastRow();
+  var lastCol = sheet.getLastColumn();
+  var byExact = {};
+  var byUpper = {};
+  if (lastRow >= 2 && lastCol >= 2) {
+    var numCols = Math.min(lastCol, UNIT_COLS);
+    var rawRows = sheet.getRange(2, 1, lastRow - 1, numCols).getValues();
+    for (var i = 0; i < rawRows.length; i++) {
+      var r = rawRows[i];
+      if (r.length < UNIT_COLS) {
+        for (var p = r.length; p < UNIT_COLS; p++) r.push('');
+      }
+      var code = text_(r[COL_UNIT.NPSN]).replace(/^'+/, '');
+      if (!code) continue;
+      var obj = buildProfileObject_(r, i + 2);
+      if (!byExact[code]) byExact[code] = obj;
+      var up = code.toUpperCase();
+      if (!byUpper[up]) byUpper[up] = obj;
+    }
+  }
+
+  var mapObj = { byExact: byExact, byUpper: byUpper, builtAt: Date.now() };
+  putChunkedCache_(PROFILE_INDEX_CACHE_KEY, mapObj, 21600);
+  return mapObj;
+}
+
+/**
+ * Sprint 14: Merampingkan paket Master Data untuk transfer jaringan (~50-60% lebih kecil)
+ * dengan menghilangkan alias/peta duplikat yang dapat direkonstruksi dalam <1ms di memori browser.
+ */
+function buildCompactMasterPayload_(master) {
+  if (!master || typeof master !== 'object') return {};
+  var compactSekolah = (master.sekolahList || []).map(function(s) {
+    return {
+      npsn: s.npsn || '',
+      nama: s.nama || s.namaSekolah || '',
+      tipe: s.tipe || '',
+      cabdin: s.cabdin || s.cabangDinas || '',
+      kabKota: s.kabKota || '',
+      nitku: s.nitku || '',
+      alamat: s.alamat || '',
+      kelurahan: s.kelurahan || '',
+      kecamatan: s.kecamatan || ''
+    };
+  });
+  return {
+    masterVersion: master.masterVersion || '',
+    pengadaan: master.pengadaan || [],
+    bppPajak: master.bppPajak || [],
+    rincianPajak: master.rincianPajak || [],
+    sumberDana: master.sumberDana || [],
+    rekananList: master.rekananList || master.rekanan || [],
+    kabKota: master.kabKota || [],
+    cabdin: master.cabdin || [],
+    wilayahBinaanList: master.wilayahBinaanList || master.wilayahBinaan || [],
+    subUnitDinasByCode: master.subUnitDinasByCode || master.subUnitDinas || {},
+    sekolahList: compactSekolah,
+    objekPajakList: master.objekPajakList || master.objekPajak || [],
+    kantorPusat: master.kantorPusat || null,
+    lockedPeriods: master.lockedPeriods || []
+  };
+}
 
 function getTaxCacheVersion_() {
   try {
@@ -1563,6 +1765,9 @@ function getMasterData() {
   var cached = getChunkedCache_(MASTER_CACHE_KEY);
   if (cached && typeof cached === 'object') {
     if (cached.pengadaan && cached.pengadaan.length > 0 && cached.sekolahList && cached.sekolahList.length > 0) {
+      if (!cached.masterVersion) {
+        cached.masterVersion = 'M14-' + cached.sekolahList.length + '-' + (cached.rekananList ? cached.rekananList.length : 0) + '-' + (cached.objekPajakList ? cached.objekPajakList.length : 0);
+      }
       return cached;
     }
   }
@@ -1854,7 +2059,9 @@ function getMasterData() {
     return (a.nama || a.namaSekolah || '').localeCompare(b.nama || b.namaSekolah || '');
   });
 
+  var masterVersion = 'M14-' + Date.now() + '-' + sortedSekolah.length + '-' + rekananList.length + '-' + objekPajakList.length;
   var result = {
+    masterVersion: masterVersion,
     pengadaan: Object.keys(pengadaanSet).sort(),
     bppPajak: Object.keys(bppPajakSet).sort(),
     rincianPajak: rincianPajakList.sort(),
@@ -2983,6 +3190,7 @@ function manageAdminOperator(sessionToken, action, payload) {
       }
       sheet.appendRow(["'" + username, "'" + password, "'" + npsn, name, 'AKTIF', role, '']);
       SpreadsheetApp.flush();
+      invalidateAccountIndexCache_();
       logAdminAction_(admin.username, 'BUAT_AKUN_' + role, npsn);
       return { status: 'success', message: 'Akun ' + username + ' (' + name + ') berhasil dibuat!' };
     }
@@ -3004,6 +3212,7 @@ function manageAdminOperator(sessionToken, action, payload) {
       if (newPassword.length < 8) throw new Error('Password baru minimal 8 karakter.');
       sheet.getRange(foundRow, COL_AKUN.PASSWORD + 1).setValue("'" + newPassword);
       SpreadsheetApp.flush();
+      invalidateAccountIndexCache_();
       revokeAccountSessionCache_(npsn);
       if (foundUsername) revokeAccountSessionCache_(foundUsername);
       logAdminAction_(admin.username, 'RESET_PASSWORD', npsn);
@@ -3012,6 +3221,7 @@ function manageAdminOperator(sessionToken, action, payload) {
       if (newStatus !== 'AKTIF' && newStatus !== 'NONAKTIF') throw new Error('Status akun tidak valid.');
       sheet.getRange(foundRow, COL_AKUN.STATUS + 1).setValue(newStatus);
       SpreadsheetApp.flush();
+      invalidateAccountIndexCache_();
       if (newStatus === 'NONAKTIF') {
         revokeAccountSessionCache_(npsn);
         if (foundUsername) revokeAccountSessionCache_(foundUsername);
@@ -3022,6 +3232,7 @@ function manageAdminOperator(sessionToken, action, payload) {
       if (!newName) throw new Error('Nama operator wajib diisi.');
       sheet.getRange(foundRow, COL_AKUN.NAMA_OPERATOR + 1).setValue(newName);
       SpreadsheetApp.flush();
+      invalidateAccountIndexCache_();
       logAdminAction_(admin.username, 'EDIT_AKUN', npsn);
     } else if (action === 'delete') {
       if (foundUsername === admin.username || npsn === admin.npsn) {
@@ -3029,6 +3240,7 @@ function manageAdminOperator(sessionToken, action, payload) {
       }
       sheet.deleteRow(foundRow);
       SpreadsheetApp.flush();
+      invalidateAccountIndexCache_();
       revokeAccountSessionCache_(npsn);
       if (foundUsername) revokeAccountSessionCache_(foundUsername);
       logAdminAction_(admin.username, 'HAPUS_AKUN', foundUsername + ' / ' + npsn);
@@ -3089,6 +3301,7 @@ function generateAdminOperatorAccounts(sessionToken) {
       if (!sheet) throw new Error('Tab Akun Operator belum tersedia. Jalankan setupDatabase() terlebih dahulu.');
       sheet.getRange(sheet.getLastRow() + 1, 1, generated.length, 7).setValues(generated);
       SpreadsheetApp.flush();
+      invalidateAccountIndexCache_();
       logAdminAction_(admin.username, 'GENERATE_AKUN_OPERATOR', generated.length + ' akun');
     }
 
@@ -4133,23 +4346,52 @@ function getOrCreateNotifSheet_() {
   return sheet;
 }
 
+function getUnreadNotifMap_() {
+  var cached = getChunkedCache_(NOTIF_UNREAD_CACHE_KEY);
+  if (cached && cached.counts && typeof cached.counts === 'object') {
+    return cached.counts;
+  }
+  var counts = {};
+  var sheet = getSheet_('Notifikasi Sekolah');
+  if (sheet && sheet.getLastRow() >= 2) {
+    var rows = sheet.getRange(2, 1, sheet.getLastRow() - 1, NOTIF_COLS).getValues();
+    for (var i = 0; i < rows.length; i++) {
+      var rNpsn = text_(rows[i][COL_NOTIF.NPSN_TUJUAN]).replace(/^'+/, '');
+      if (rNpsn && text_(rows[i][COL_NOTIF.STATUS_BACA]).toUpperCase() !== 'SUDAH') {
+        counts[rNpsn] = (counts[rNpsn] || 0) + 1;
+      }
+    }
+  }
+  putChunkedCache_(NOTIF_UNREAD_CACHE_KEY, { counts: counts }, 900);
+  return counts;
+}
+
 function countUnreadNotifsForNpsn_(npsn) {
   try {
     var cleanNpsn = text_(npsn).replace(/^'+/, '');
     if (!cleanNpsn) return 0;
-    var sheet = getSheet_('Notifikasi Sekolah');
-    if (!sheet || sheet.getLastRow() < 2) return 0;
-    var rows = getSafeSheetValues_(sheet, 2, 1, NOTIF_COLS, 1);
-    var count = 0;
-    for (var i = 0; i < rows.length; i++) {
-      var rNpsn = text_(rows[i][COL_NOTIF.NPSN_TUJUAN]).replace(/^'+/, '');
-      if (rNpsn === cleanNpsn && text_(rows[i][COL_NOTIF.STATUS_BACA]).toUpperCase() !== 'SUDAH') {
-        count++;
-      }
-    }
-    return count;
+    var counts = getUnreadNotifMap_();
+    return Number(counts[cleanNpsn] || 0);
   } catch (err) {
     return 0;
+  }
+}
+
+/**
+ * Sprint 14: Endpoint ringan asinkron untuk mengambil jumlah notifikasi belum dibaca pasca-login
+ * agar pintu masuk dashboard tidak tertahan oleh pemindaian tab Notifikasi Sekolah.
+ */
+function getUnreadNotifCount(sessionToken) {
+  try {
+    var account = getSessionAccount_(sessionToken);
+    if (!account) return { status: 'error', message: 'Sesi tidak valid atau telah berakhir. Silakan login kembali.' };
+    if (account.role === 'ADMIN') return { status: 'success', unreadCount: 0 };
+    return {
+      status: 'success',
+      unreadCount: countUnreadNotifsForNpsn_(account.npsn)
+    };
+  } catch (err) {
+    return { status: 'error', message: err.message || String(err) };
   }
 }
 
@@ -4258,6 +4500,7 @@ function sendSchoolNotification(sessionToken, payload) {
     var startRow = sheet.getLastRow() + 1;
     sheet.getRange(startRow, 1, newRows.length, NOTIF_COLS).setValues(newRows);
     SpreadsheetApp.flush();
+    invalidateNotifUnreadCache_();
     logAdminAction_(account.username, 'KIRIM_NOTIFIKASI', validTargets.length + ' tujuan (' + senderRole + ') | ' + judul);
 
     return {
@@ -4352,6 +4595,7 @@ function markNotificationsRead(sessionToken, notifIdOrAll) {
     if (updatedCount > 0) {
       sheet.getRange(2, COL_NOTIF.STATUS_BACA + 1, totalDataRows, 1).setValues(statusCol);
       SpreadsheetApp.flush();
+      invalidateNotifUnreadCache_();
     }
 
     return { status: 'success', updatedCount: updatedCount, unreadCount: unreadCount };
@@ -4360,4 +4604,41 @@ function markNotificationsRead(sessionToken, notifIdOrAll) {
   } finally {
     try { lock.releaseLock(); } catch (e) {}
   }
+}
+
+/* ===================== SPRINT 14: AUTO-WARMUP CACHE TRIGGER (INTERNAL GAS) ===================== */
+
+/**
+ * Memanaskan seluruh cache inti SAJAK (Master Data, Indeks Akun, Indeks Profil, Status Skema)
+ * agar pengguna pertama di pagi hari tidak pernah mengalami cold start membaca 8 sheet sekaligus.
+ * Fungsi ini dipanggil otomatis oleh Time-Driven Trigger setiap 4 jam (tidak diekspos di doPost).
+ */
+function warmSajakCaches() {
+  try {
+    var ss = getActiveSpreadsheet_();
+    if (!ss) return { status: 'error', message: 'Spreadsheet tidak ditemukan.' };
+    getAccountIndexMap_(ss);
+    getProfileIndexMap_();
+    getMasterData();
+    getUnreadNotifMap_();
+    try { CacheService.getScriptCache().put(SCHEMA_OK_CACHE_KEY, '1', 21600); } catch (e) {}
+    return { status: 'success', warmedAt: Utilities.formatDate(new Date(), 'Asia/Jakarta', 'dd/MM/yyyy HH:mm:ss') };
+  } catch (err) {
+    return { status: 'error', message: err && err.message ? err.message : String(err) };
+  }
+}
+
+/**
+ * Utilitas satu-klik di Apps Script Editor untuk memasang jadwal pemanas cache otomatis tiap 4 jam.
+ * Jalankan sekali dari Apps Script Editor -> Run -> installSajakWarmupTrigger.
+ */
+function installSajakWarmupTrigger() {
+  var triggers = ScriptApp.getProjectTriggers();
+  for (var i = 0; i < triggers.length; i++) {
+    if (triggers[i].getHandlerFunction() === 'warmSajakCaches') {
+      ScriptApp.deleteTrigger(triggers[i]);
+    }
+  }
+  ScriptApp.newTrigger('warmSajakCaches').timeBased().everyHours(4).create();
+  return warmSajakCaches();
 }

@@ -275,13 +275,16 @@ function seedUnitDinasAccounts_(sheetAkun) {
  */
 function clearSetupMasterCache_() {
   try {
+    if (typeof invalidateAccountIndexCache_ === 'function') invalidateAccountIndexCache_();
+    if (typeof invalidateProfileIndexCache_ === 'function') invalidateProfileIndexCache_();
+    if (typeof invalidateNotifUnreadCache_ === 'function') invalidateNotifUnreadCache_();
     if (typeof clearMasterDataCache_ === 'function') {
       clearMasterDataCache_();
       return;
     }
     var cache = CacheService.getScriptCache();
     cache.remove('SAJAK_MASTER_CACHE_V3');
-    ['SAJAK_MASTER_CHUNKED_V5', 'SAJAK_MASTER_CHUNKED_V4'].forEach(function(baseKey) {
+    ['SAJAK_MASTER_CHUNKED_V5', 'SAJAK_MASTER_CHUNKED_V4', 'SAJAK_AKUN_INDEX_V1', 'SAJAK_PROFIL_INDEX_V1', 'SAJAK_NOTIF_UNREAD_V1'].forEach(function(baseKey) {
       var meta = cache.get(baseKey + '_META');
       var keys = [baseKey, baseKey + '_META'];
       if (meta) {
