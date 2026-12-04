@@ -3,33 +3,37 @@
 # 🏛️ SAJAK — Sistem Rekapitulasi Pajak & BPP
 ### Dinas Pendidikan Provinsi Sumatera Utara
 
-[![Platform](https://img.shields.io/badge/Platform-Google%20Apps%20Script-047857?style=for-the-badge&logo=google&logoColor=white)](https://script.google.com)
+[![Portal Resmi](https://img.shields.io/badge/Portal%20Resmi-sajak--disdik.provsu.workers.dev-047857?style=for-the-badge)](https://sajak-disdik.provsu.workers.dev)
 [![Coretax](https://img.shields.io/badge/Integrasi-Coretax%20DJP-1e3a8a?style=for-the-badge)](https://www.pajak.go.id)
+[![PWA Ready](https://img.shields.io/badge/PWA-Pasang%20di%20HP%20%26%20Desktop-d97706?style=for-the-badge)](#)
 [![Tahun Anggaran](https://img.shields.io/badge/Tahun%20Anggaran-2026-0f172a?style=for-the-badge)](#)
 
-**Solusi digital satu pintu untuk pencatatan pajak belanja daerah, otomatisasi Buku Pembantu Pajak (BPP), dan pengawasan kepatuhan fiskal satuan pendidikan se-Sumatera Utara.**
+**Solusi digital satu pintu untuk pencatatan pajak belanja daerah, otomatisasi Buku Pembantu Pajak (BPP) ber-QR Verifikasi, persiapan pelaporan Coretax DJP, dan pengawasan kepatuhan fiskal satuan pendidikan se-Sumatera Utara.**
 
 </div>
 
 ---
 
 ### ✨ Mengapa SAJAK Hadir?
-Mengelola pajak belanja sekolah dan unit dinas tidak lagi perlu rumus Excel manual yang rawan selisih atau berkas bukti yang tercecer. **SAJAK** menyederhanakan seluruh siklus perpajakan bendahara — mulai dari input transaksi hingga siap audit BPK/Inspektorat — dalam satu portal web yang ringan, cepat, dan ramah pengguna awam.
+Mengelola pajak belanja sekolah dan unit dinas tidak lagi perlu rumus Excel manual yang rawan selisih atau berkas bukti yang tercecer. **SAJAK** menyederhanakan seluruh siklus perpajakan bendahara — mulai dari input transaksi, impor BKU ARKAS, pelaporan Coretax, pengingat notifikasi langsung, hingga rekonsiliasi siap audit BPK/Inspektorat — dalam satu aplikasi web modern yang cepat, responsif di HP maupun laptop, dan dapat dipasang seperti aplikasi native (PWA).
 
-### 🚀 Keunggulan Utama
-- ⚡ **Kalkulator Pajak Otomatis:** Hitung **PPN**, **PPh Pasal 21, 22, 23, dan 4(2)** dalam satu klik sesuai aturan terbaru (termasuk pembebasan PPh 22 dana BOSP & ambang batas Rp 2 juta).
-- 🛍️ **Jalur Cerdas SIPLah & E-Katalog:** Sesuai PMK 58/2022, transaksi marketplace cukup mencatat Nomor Invoice tanpa repot Kode Billing maupun NTPN.
-- 📥 **Impor BKU ARKAS 4 Hitungan Detik:** Unggah ekspor Excel BKU ARKAS 4 dan biarkan sistem menyaring transaksi belanja secara otomatis.
-- 🖨️ **Cetak BPP Bulanan A4 Landscape:** Lembar Buku Pembantu Pajak resmi lengkap dengan blok tanda tangan pejabat siap cetak untuk SPJ.
-- 🎯 **Radar Kepatuhan & Smart Filter 14 Cabdis:** Pengawasan real-time untuk **14 Cabang Dinas (Wilayah I–XIV)** dilengkapi *Smart Cascading Filter* Kabupaten/Kota dan ekspor **Paket Rekonsiliasi BPK (.xls)**.
+### 🚀 Keunggulan Utama Versi 4.0 (Desember 2026)
+- 📲 **Bisa Dipasang di HP & Laptop (PWA) + Login Super Cepat:** Pasang langsung ke layar utama HP/Desktop, dilengkapi layar pembuka mulus saat refresh (*anti-kedip*) dan penyimpanan cache pintar.
+- ⚡ **Kalkulator Pajak Otomatis & Pelindung Data Ganda:** Hitung **PPN**, **PPh Pasal 21, 22, 23, dan 4(2)** dalam satu klik sesuai aturan terbaru (termasuk pembebasan PPh 22 dana BOSP), lengkap dengan **bilah ringkasan melayang** dan peringatan otomatis jika transaksi ganda.
+- 🛍️ **Jalur Cerdas SIPLah & E-Katalog:** Sesuai PMK 58/2022, transaksi marketplace cukup mencatat Nomor Invoice tanpa Kode Billing, tanpa NTPN, dan NPWP bersifat opsional.
+- 📥 **Impor BKU ARKAS 4 Multi-Format:** Unggah ekspor Excel BKU ARKAS 4 (format angka Indonesia maupun internasional) — sistem menyaring transaksi belanja & mendeteksi duplikat otomatis.
+- 🖨️ **Cetak BPP Bulanan ber-QR Verifikasi & 📤 Bantu Coretax (.xls):** Lembar BPP resmi A4 Landscape dengan QR Code anti-pemalsuan plus ekspor file siap salin ke Coretax DJP.
+- 🔔 **Kotak Masuk Pengingat Langsung & 🔒 Tutup Buku Bulanan:** Admin Provinsi & 14 Cabang Dinas dapat mengirim pengingat langsung ke akun sekolah, serta mengunci bulan yang telah selesai direkonsiliasi tanpa menghalangi **Susul NTPN Massal**.
+- 🎯 **Dashboard Analitik 14 Cabdis, Filter Cerdas & Paket Audit BPK:** Grafik peringkat kepatuhan 14 Cabang Dinas, komposisi jenis pajak, pilihan jumlah baris di semua tabel (`10` s/d `Semua`), dan ekspor **Paket Rekonsiliasi BPK (.xls)** multi-tahun.
 
 ---
 
 # 📘 BUKU PANDUAN PENGGUNAAN APLIKASI SAJAK
 
-> **Edisi:** Panduan Praktis & Bergambar untuk Pengguna Awam  
-> **Tahun Anggaran:** 2026 (Terintegrasi Standar Coretax DJP)  
-> **Sasaran Pembaca:** Bendahara Sekolah (SMA/SMK/SLB Negeri), Operator Cabang Dinas & Bidang, serta Pengelola Keuangan Dinas Pendidikan Provinsi  
+> **Edisi:** Versi 4.0 — Panduan Lengkap & Praktis untuk Pengguna Awam (Seluruh Fitur Terkini)  
+> **Pembaruan:** Desember 2026 (Terintegrasi Standar Coretax DJP & Dukungan PWA)  
+> **Alamat Portal Resmi:** `https://sajak-disdik.provsu.workers.dev`  
+> **Sasaran Pembaca:** Bendahara & Kepala Sekolah (SMA/SMK/SLB), Operator 14 Cabang Dinas & Unit Kerja Dinas, serta Admin Keuangan Dinas Pendidikan Provinsi Sumatera Utara
 
 ---
 
@@ -39,28 +43,30 @@ Mengelola pajak belanja sekolah dan unit dinas tidak lagi perlu rumus Excel manu
    - [1.1 Apa Itu SAJAK?](#11-apa-itu-sajak)
    - [1.2 Manfaat Utama untuk Bendahara & Instansi](#12-manfaat-utama-untuk-bendahara--instansi)
    - [1.3 Tiga Jenis Akun Pengguna](#13-tiga-jenis-akun-pengguna)
+   - [1.4 Memasang SAJAK di HP & Desktop (Aplikasi PWA)](#14-memasang-sajak-di-hp--desktop-aplikasi-pwa)
 2. [BAB II: PANDUAN PRAKTIS BENDAHARA SEKOLAH (SMA / SMK / SLB)](#bab-ii-panduan-praktis-bendahara-sekolah-sma--smk--slb)
-   - [2.1 Cara Masuk (Login) ke Aplikasi](#21-cara-masuk-login-ke-aplikasi)
+   - [2.1 Cara Masuk (Login), Pemulihan Sesi F5 & Ganti Kata Sandi](#21-cara-masuk-login-pemulihan-sesi-f5--ganti-kata-sandi)
    - [2.2 Langkah Pertama: Mengisi Profil Sekolah](#22-langkah-pertama-mengisi-profil-sekolah)
-   - [2.3 Cara Mencatat Transaksi Pajak (Formulir Input)](#23-cara-mencatat-transaksi-pajak-formulir-input)
+   - [2.3 Cara Mencatat Transaksi Pajak (Formulir Input & Ringkasan Melayang)](#23-cara-mencatat-transaksi-pajak-formulir-input--ringkasan-melayang)
    - [2.4 Transaksi Khusus Belanja Melalui SIPLah (Cukup No. Invoice)](#24-transaksi-khusus-belanja-melalui-siplah-cukup-no-invoice)
-   - [2.5 Menghitung Pajak Otomatis (Tanpa Rumus Manual)](#25-menghitung-pajak-otomatis-tanpa-rumus-manual)
+   - [2.5 Menghitung Pajak Otomatis & Pelindung Data Ganda](#25-menghitung-pajak-otomatis--pelindung-data-ganda)
    - [2.6 Menyimpan Tautan Bukti Dokumen (Google Drive / PDF)](#26-menyimpan-tautan-bukti-dokumen-google-drive--pdf)
-   - [2.7 Melihat Riwayat & Menyusulkan Nomor NTPN](#27-melihat-riwayat--menyusulkan-nomor-ntpn)
+   - [2.7 Riwayat Pajak, Pilihan Jumlah Baris, Edit & Hapus Terbatas](#27-riwayat-pajak-pilihan-jumlah-baris-edit--hapus-terbatas)
    - [2.8 Fitur Cepat 1: Susul NTPN Massal Sekaligus](#28-fitur-cepat-1-susul-ntpn-massal-sekaligus)
    - [2.9 Fitur Cepat 2: Impor BKU dari ARKAS 4 (Hitungan Detik)](#29-fitur-cepat-2-impor-bku-dari-arkas-4-hitungan-detik)
-   - [2.10 Mencetak Buku Pembantu Pajak (BPP) Bulanan untuk SPJ](#210-mencetak-buku-pembantu-pajak-bpp-bulanan-untuk-spj)
-   - [2.11 Pengaman Isian Otomatis (Anti-Hilang saat Mati Lampu)](#211-pengaman-isian-otomatis-anti-hilang-saat-mati-lampu)
-3. [BAB III: PANDUAN OPERATOR CABANG DINAS & BIDANG](#bab-iii-panduan-operator-cabang-dinas--bidang)
+   - [2.10 Cetak BPP Bulanan ber-QR Verifikasi & Ekspor Bantu Coretax (.xls)](#210-cetak-bpp-bulanan-ber-qr-verifikasi--ekspor-bantu-coretax-xls)
+   - [2.11 Kotak Masuk Pengingat (Ikon Lonceng 🔔) & Draf Anti-Hilang](#211-kotak-masuk-pengingat-ikon-lonceng---draf-anti-hilang)
+3. [BAB III: PANDUAN OPERATOR CABANG DINAS & UNIT KERJA DINAS](#bab-iii-panduan-operator-cabang-dinas--unit-kerja-dinas)
    - [3.1 Karakteristik Akun Unit Dinas (3 Pejabat: KPA, PPTK, BPP)](#31-karakteristik-akun-unit-dinas-3-pejabat-kpa-pptk-bpp)
-   - [3.2 Pencatatan Belanja APBD & E-Katalog LKPP](#32-pencatatan-belanja-apbd--e-katalog-lkpp)
-   - [3.3 Dashboard Pengawasan Sekolah Binaan Cabang Dinas](#33-dashboard-pengawasan-sekolah-binaan-cabang-dinas)
-4. [BAB IV: PANDUAN PENGELOLA PROVINSI (ADMIN KEANGAN DINAS)](#bab-iv-panduan-pengelola-provinsi-admin-keuangan-dinas)
-   - [4.1 Dashboard Pengawasan Keuangan se-Sumut](#41-dashboard-pengawasan-keuangan-se-sumut)
-   - [4.2 Radar Kepatuhan Profil & Pajak Sekolah](#42-radar-kepatuhan-profil--pajak-sekolah)
-   - [4.3 Rekap Transaksi & Unduh Berkas Excel Rapi (.xls)](#43-rekap-transaksi--unduh-berkas-excel-rapi-xls)
-   - [4.4 Paket Rekonsiliasi Keseluruhan untuk Audit BPK / Inspektorat](#44-paket-rekonsiliasi-keseluruhan-untuk-audit-bpk--inspektorat)
-   - [4.5 Pengelolaan Akun Pengguna](#45-pengelolaan-akun-pengguna)
+   - [3.2 Pencatatan Belanja APBD, SIPD-RI & E-Katalog LKPP](#32-pencatatan-belanja-apbd-sipd-ri--e-katalog-lkpp)
+   - [3.3 Dashboard Pengawasan Sekolah Binaan & Kirim Pengingat Wilayah](#33-dashboard-pengawasan-sekolah-binaan--kirim-pengingat-wilayah)
+4. [BAB IV: PANDUAN ADMIN PROVINSI (SUBBAG KEUANGAN DINAS)](#bab-iv-panduan-admin-provinsi-subbag-keuangan-dinas)
+   - [4.1 Dashboard Eksekutif & Grafik Analitik 14 Cabang Dinas (Tab Ringkasan)](#41-dashboard-eksekutif--grafik-analitik-14-cabang-dinas-tab-ringkasan)
+   - [4.2 Radar Kepatuhan 5 Filter Cerdas & Kirim Pengingat Massal](#42-radar-kepatuhan-5-filter-cerdas--kirim-pengingat-massal)
+   - [4.3 Rekap Transaksi, Hapus Massal & Unduh Excel Rapi (.xls)](#43-rekap-transaksi-hapus-massal--unduh-excel-rapi-xls)
+   - [4.4 Tutup Buku Bulanan (Kunci Periode Audit)](#44-tutup-buku-bulanan-kunci-periode-audit)
+   - [4.5 Paket Rekonsiliasi Keseluruhan (Audit BPK / Inspektorat) & Arsip Tahun](#45-paket-rekonsiliasi-keseluruhan-audit-bpk--inspektorat--arsip-tahun)
+   - [4.6 Pengelolaan Akun Pengguna & Keamanan Sesi](#46-pengelolaan-akun-pengguna--keamanan-sesi)
 5. [BAB V: PANDUAN SINGKAT ATURAN PAJAK BELANJA](#bab-v-panduan-singkat-aturan-pajak-belanja)
    - [5.1 Tabel Ringkas Jenis Pajak & Kapan Harus Dipotong](#51-tabel-ringkas-jenis-pajak--kapan-harus-dipotong)
    - [5.2 Perbedaan Penting Belanja SIPLah vs Toko Langsung](#52-perbedaan-penting-belanja-siplah-vs-toko-langsung)
@@ -73,22 +79,24 @@ Mengelola pajak belanja sekolah dan unit dinas tidak lagi perlu rumus Excel manu
 ## BAB I: MENGENAL APLIKASI SAJAK
 
 ### 1.1 Apa Itu SAJAK?
-**SAJAK (Sistem Rekapitulasi Pajak)** adalah aplikasi web resmi Dinas Pendidikan Provinsi Sumatera Utara yang dibuat khusus untuk membantu **Bendahara Sekolah (SMA/SMK/SLB)** dan **Bendahara Unit Dinas/Cabdis** dalam:
-1. Mencatat belanja pengadaan barang/jasa beserta pajaknya secara tertib.
-2. Menghitung nilai potongan pajak secara otomatis tanpa pusing menghitung manual.
-3. Mencetak **Buku Pembantu Pajak (BPP) Bulanan** resmi format A4 Landscape yang langsung siap ditandatangani untuk kelengkapan SPJ.
-4. Menyelaraskan data sekolah dengan sistem perpajakan terbaru dari Direktorat Jenderal Pajak (**Coretax DJP**).
+**SAJAK (Sistem Rekapitulasi Pajak)** adalah portal web resmi **Dinas Pendidikan Provinsi Sumatera Utara** yang dirancang khusus untuk membantu **Bendahara Sekolah (SMA, SMK, SLB)**, **Operator 14 Cabang Dinas & Bidang**, serta **Pengelola Keuangan Provinsi** dalam:
+1. Mencatat belanja pengadaan barang/jasa beserta pajaknya secara tertib dan bebas ganda.
+2. Menghitung nilai potongan pajak secara otomatis tanpa rumus manual yang rawan keliru.
+3. Mencetak **Buku Pembantu Pajak (BPP) Bulanan** resmi format A4 Landscape lengkap dengan **QR Code Verifikasi Digital** siap tanda tangan SPJ.
+4. Menyiapkan lembar bantu pelaporan ke sistem perpajakan terbaru Direktorat Jenderal Pajak (**Coretax DJP**).
+5. Memantau kepatuhan penyetoran pajak sekolah secara langsung dari tingkat Cabang Dinas hingga Provinsi.
 
-Aplikasi ini dapat diakses dengan mudah melalui peramban internet (*Google Chrome, Microsoft Edge, Mozilla Firefox*) di laptop maupun komputer tanpa perlu menginstal aplikasi tambahan apa pun.
+Aplikasi ini dapat diakses cepat melalui alamat resmi **`https://sajak-disdik.provsu.workers.dev`** dari laptop, komputer, maupun HP (Chrome, Edge, Safari) — bahkan dapat **dipasang langsung ke layar utama** seperti aplikasi ponsel.
 
 ---
 
 ### 1.2 Manfaat Utama untuk Bendahara & Instansi
-* **Bebas Salah Hitung Pajak**: Cukup masukkan nilai belanja, klik satu tombol, nilai pajak terhitung otomatis sesuai peraturan perundang-undangan terbaru.
-* **Belanja SIPLah Lebih Ringkas**: Transaksi melalui SIPLah tidak memerlukan Kode Billing, Faktur, atau NTPN. Bendahara cukup memasukkan **Nomor Invoice**, beres!
-* **Bisa Impor Langsung dari ARKAS 4**: Jika sekolah menggunakan ARKAS, cukup ekspor BKU ke Excel lalu unggah ke SAJAK. Puluhan transaksi langsung masuk otomatis dalam hitungan detik.
-* **Cetak BPP Bulanan Otomatis**: Tidak perlu lagi membuat lembar BPP manual di Excel berulang-ulang setiap bulan.
-* **Bukti Setor Aman Digital**: Kuitansi, lembar billing, dan bukti NTPN dapat disimpan tautannya (link Google Drive) sehingga tidak akan tercecer saat pemeriksaan BPK atau Inspektorat.
+* **Bebas Salah Hitung & Anti Data Ganda:** Cukup masukkan nilai belanja lalu klik satu tombol — nilai pajak langsung terhitung, dan sistem memberi peringatan jika transaksi yang sama sudah pernah dicatat.
+* **Belanja SIPLah & E-Katalog Super Ringkas:** Tidak perlu Kode Billing, Faktur, Bupot, maupun NTPN, dan NPWP bersifat opsional. Cukup masukkan **Nomor Invoice**, selesai!
+* **Impor Langsung dari Excel ARKAS 4:** Unggah file BKU ARKAS 4, puluhan transaksi belanja langsung terbaca otomatis dalam hitungan detik.
+* **Cetak BPP ber-QR & Bantu Coretax (.xls):** Tidak perlu lagi menyusun BPP manual tiap bulan, dan tersedia file Excel bantu khusus persiapan input Coretax DJP.
+* **Komunikasi Resmi di Dalam Aplikasi:** Admin Provinsi dan Cabang Dinas dapat mengirim pesan pengingat langsung ke ikon lonceng 🔔 akun sekolah.
+* **Bukti Setor & Audit Aman Terarsip:** Tautan bukti kuitansi/setoran tersimpan rapi, dilengkapi **Kunci Periode Tutup Buku** dan **Paket Rekonsiliasi BPK (.xls)**.
 
 ---
 
@@ -103,52 +111,59 @@ graph TD
     Cek -->|Username: Khusus Subbag Keuangan| Admin[3. Akun Admin Provinsi<br>Pengawasan se-Sumut]
 ```
 
-1. **Akun Sekolah (Operator / Bendahara Sekolah)**:
-   * **Username**: 8 digit **NPSN** sekolah (contoh: `10204567`).
-   * **Tugas**: Mengisi profil sekolah (Kepala Sekolah & Bendahara), mencatat transaksi pajak, menyusulkan NTPN, dan mencetak lembar BPP bulanan sekolah.
-2. **Akun Unit Dinas (Cabang Dinas & Bidang Kantor Induk)**:
-   * **Username**: Kode resmi unit (contoh: `CABDIS01` s/d `CABDIS14`, `SEKRETARIAT`, `BID-SMA`, dll.).
-   * **Tugas**: Mencatat belanja kantor dinas/cabdis dan mengawasi kepatuhan sekolah-sekolah binaan di wilayah kerjanya.
-3. **Akun Admin Provinsi (Subbagian Keuangan & Program Provsu)**:
-   * **Tugas**: Memantau realisasi belanja dan setoran pajak seluruh 746 sekolah dan 20 unit kerja se-Sumut, serta menyiapkan dokumen rekonsiliasi untuk audit BPK dan Inspektorat.
+1. **Akun Sekolah (Operator / Bendahara Sekolah):**
+   * **Username:** 8 digit **NPSN** sekolah (contoh: `10210455`).
+   * **Tugas:** Melengkapi profil sekolah (Kepala Sekolah & Bendahara), mencatat transaksi pajak atau impor BKU ARKAS, menyusulkan NTPN, menerima pengingat lonceng 🔔, mengunduh **Bantu Coretax**, dan mencetak **BPP Bulanan ber-QR**.
+2. **Akun Unit Dinas (14 Cabang Dinas & Bidang/UPTD Kantor Induk):**
+   * **Username:** Kode resmi unit (contoh: `CABDIS01` s/d `CABDIS14`, `SEKRETARIAT`, `BID-SMA`, `BID-SMK`, `BID-PKLK`, `BID-PTK`, `UPTD-TIK`).
+   * **Tugas:** Mencatat belanja APBD/SIPD-RI (KPA, PPTK, BPP) serta — khusus Cabang Dinas I–XIV — memantau kepatuhan dan mengirim pengingat ke sekolah-sekolah binaan di wilayah kerjanya.
+3. **Akun Admin Provinsi (Subbagian Keuangan & Program Provsu):**
+   * **Tugas:** Memantau analitik dan kepatuhan seluruh sekolah & unit kerja se-Sumatera Utara, mengirim pengingat massal, mengunci periode tutup buku, mengelola akun, mengarsipkan tahun lama, serta mengunduh **Paket Rekonsiliasi BPK**.
+
+---
+
+### 1.4 Memasang SAJAK di HP & Desktop (Aplikasi PWA)
+SAJAK kini mendukung teknologi **PWA (*Progressive Web App*)** sehingga dapat dipasang di HP Android, iPhone, maupun laptop Windows/Mac tanpa melalui Play Store:
+1. Buka **`https://sajak-disdik.provsu.workers.dev`** di Google Chrome atau Microsoft Edge.
+2. Pada bagian bawah kotak Login (atau ikon unduh ⬇️ di pojok kanan atas setelah masuk), klik tombol **[📲 Pasang Aplikasi SAJAK di Perangkat]**.
+3. Pilih **Pasang / Install**. Ikon resmi SAJAK berwarna hijau-emas langsung muncul di layar utama HP atau menu aplikasi komputer Anda.
+4. *(Khusus pengguna iPhone/iPad Safari)*: Ketuk tombol **Bagikan (Share)** di bawah layar → pilih **Tambahkan ke Layar Utama (*Add to Home Screen*)**.
 
 ---
 
 ## BAB II: PANDUAN PRAKTIS BENDAHARA SEKOLAH (SMA / SMK / SLB)
 
-### 2.1 Cara Masuk (Login) ke Aplikasi
-1. Buka tautan resmi aplikasi SAJAK pada browser (disarankan menggunakan **Google Chrome** di laptop/komputer).
-2. Layar login akan tampil bersih dengan identitas **🏛️ Portal Satuan Pendidikan & Unit Kerja Dinas**.
-3. Pada kotak **Username / NPSN / Kode Unit**, ketik **8 digit NPSN** sekolah Anda (contoh: `10210455`) atau kode unit dinas (contoh: `CABDIS01`).
-   > [!NOTE]  
-   > Sistem memiliki indikator validasi cerdas serta memastikan latar belakang aplikasi tetap terlindungi penuh sebelum login berhasil.
-4. Pada kotak **Password / Kata Sandi**, masukkan kata sandi akun Anda (tersedia ikon mata 👁️ di sisi kanan untuk menampilkan/menyembunyikan sandi).
-5. Klik tombol hijau **[Masuk ke Sistem →]**.
+### 2.1 Cara Masuk (Login), Pemulihan Sesi F5 & Ganti Kata Sandi
+1. Buka **`https://sajak-disdik.provsu.workers.dev`** (atau tautan resmi yang dibagikan Dinas).
+2. Pada kotak **Username / NPSN / Kode Unit**, ketik **8 digit NPSN** sekolah Anda (contoh: `10210455`) atau kode unit dinas (contoh: `CABDIS01`).
+3. Pada kotak **Password / Kata Sandi**, masukkan kata sandi akun Anda (gunakan ikon mata 👁️ untuk mengintip ketikan agar tidak salah ketik).
+4. Klik tombol hijau **[Masuk ke Sistem →]**.
+5. **Pemulihan Sesi Mulus (Anti-Kedip saat Refresh F5):** Jika halaman tidak sengaja ter-refresh saat Anda sedang bekerja, sistem menampilkan layar pembuka hijau **"Memulihkan sesi aktif Anda..."** dan langsung mengembalikan Anda ke ruang kerja tanpa perlu login ulang (selama sesi 6 jam masih aktif).
+6. **Ganti Kata Sandi Sendiri:** Klik ikon **Kunci 🔑** di pojok kanan atas kapan saja untuk mengganti kata sandi (minimal 8 karakter). Gunakan tombol keyboard **`ESC`** kapan saja untuk menutup jendela popup yang sedang terbuka.
 
 ![Tampilan 1: Gerbang Login SAJAK](./assets/screenshots/01_halaman_login.svg)
-*Gambar 2.1: Layar Login SAJAK dengan kotak isian NPSN 8 digit.*
+*Gambar 2.1: Layar Login SAJAK dilengkapi tombol Pasang Aplikasi (PWA) dan validasi akun.*
 
 ---
 
 ### 2.2 Langkah Pertama: Mengisi Profil Sekolah
 > [!IMPORTANT]  
-> Saat pertama kali login, sistem akan meminta Anda melengkapi data profil terlebih dahulu. Menu input pajak akan terbuka otomatis setelah profil disimpan.
+> Saat pertama kali login, sistem akan mengarahkan Anda ke halaman **Profil Sekolah** terlebih dahulu. Menu Input Pajak otomatis terbuka begitu profil berhasil disimpan.
 
 1. Buka menu **Profil Sekolah**.
-2. Data identitas sekolah (Nama Sekolah, Alamat, Kabupaten/Kota, Cabang Dinas, dan Nomor NITKU Coretax 22 digit) telah terisi otomatis dari sistem.
+2. Data identitas sekolah (Nama Sekolah, Alamat, Kelurahan/Kecamatan, Kabupaten/Kota, Cabang Dinas, dan Nomor NITKU Coretax 22 digit) otomatis disinkronkan dari data induk.
 3. Lengkapi data **Dua Pejabat Penanggung Jawab**:
-   * **Kepala Sekolah**: Isi Nama Lengkap (beserta gelar) dan **NIK KTP (tepat 16 digit angka)**.
-   * **Bendahara Sekolah**: Isi Nama Lengkap (beserta gelar) dan **NIK KTP (tepat 16 digit angka)**.
-4. Klik tombol hijau **[💾 Simpan Profil Satuan Pendidikan]**.
-5. Setelah berhasil disimpan, profil akan terkunci rapi (*View Mode*). Nama pejabat ini akan otomatis tercantum pada setiap lembar BPP bulanan yang Anda cetak.
+   * **Kepala Sekolah:** Nama Lengkap (beserta gelar) dan **NIK KTP (tepat 16 digit angka)**.
+   * **Bendahara Sekolah:** Nama Lengkap (beserta gelar) dan **NIK KTP (tepat 16 digit angka)**.
+4. Klik tombol hijau **[Simpan Perubahan]**. Nama dan NIK pejabat ini otomatis muncul di blok tanda tangan setiap cetakan BPP bulanan Anda.
 
 ![Tampilan 2: Kartu Profil Satuan Pendidikan](./assets/screenshots/02_profil_sekolah.svg)
 *Gambar 2.2: Tampilan Profil Sekolah yang sudah tersimpan lengkap.*
 
 ---
 
-### 2.3 Cara Mencatat Transaksi Pajak (Formulir Input)
-Klik menu **Input Pajak**. Formulir terbagi menjadi beberapa bagian sederhana:
+### 2.3 Cara Mencatat Transaksi Pajak (Formulir Input & Ringkasan Melayang)
+Klik menu **Input Pajak**. Formulir dibagi menjadi 5 bagian berurutan yang sangat mudah diikuti:
 
 ```mermaid
 flowchart LR
@@ -158,243 +173,196 @@ flowchart LR
     BagD --> BagE[Bagian E:<br>No. ARKAS &<br>Simpan Data]
 ```
 
-1. **Bagian A (Identitas Sekolah)**: Sudah terisi otomatis, tidak perlu diubah.
-2. **Bagian B (Detail Kegiatan & Rekanan/Toko)**:
-   * **Jalur Belanja Pengadaan**: Tentukan apakah belanja dilakukan lewat **SIPLah** atau **Toko Langsung (di luar SIPLah)**.
-   * **Uraian Kegiatan**: Tulis ringkas belanja apa yang dilakukan (contoh: *Belanja ATK dan Penggandaan Soal Ujian BOS Reguler*).
-   * **Nama Perusahaan / Rekanan**: Ketik nama toko/penyedia.
-     > [!TIP] **Buku Rekanan Pintar (Otomatis)**  
-     > Jika Anda pernah berbelanja di toko tersebut sebelumnya, sistem akan menampilkan pilihan toko. Klik nama toko tersebut, maka **Alamat** dan **NPWP Rekanan** akan **terisi otomatis** tanpa perlu Anda ketik ulang!
+1. **Bagian A (Identitas Satuan Pendidikan):** Sudah terisi otomatis dari profil Anda.
+2. **Bagian B (Detail Kegiatan & Rekanan/Toko):**
+   * Pilih **Jalur Belanja Pengadaan** (**SIPLah** atau **Di Luar SIPLah / Toko Langsung**).
+   * Isi **Jenis Pengadaan** dan **Uraian Kegiatan** (contoh: *Belanja ATK & Penggandaan Soal Ujian BOS Reguler*).
+   * **Buku Rekanan Pintar (Isi Otomatis):** Ketik nama toko/penyedia. Jika toko sudah pernah tercatat sebelumnya, pilih dari daftar yang muncul maka **Alamat** dan **NPWP** langsung terisi sendiri!
+3. **Bilah Ringkasan Melayang (*Sticky Live Summary*):** Saat Anda menggulir formulir ke bawah, bilah ringkasan di bagian bawah layar terus menampilkan jenis pajak, nilai belanja, nilai pajak setor, dan status bulan (terbuka/terkunci) agar Anda bisa mengecek kembali sebelum menekan Simpan.
 
 ![Tampilan 3: Formulir Input Pajak Bagian A & B](./assets/screenshots/03_input_pajak_bagian_a_b.svg)
-*Gambar 2.3: Formulir Input Pajak dan fitur pengisian otomatis alamat toko.*
+*Gambar 2.3: Formulir Input Pajak dan fitur pengisian otomatis data rekanan/toko.*
 
 ---
 
 ### 2.4 Transaksi Khusus Belanja Melalui SIPLah (Cukup No. Invoice)
-Sesuai aturan Menteri Keuangan (**PMK No. 58/PMK.03/2022**), seluruh pajak belanja melalui SIPLah (PPN 11% dan PPh 22 0,5%) **otomatis dipungut dan disetor langsung oleh mitra marketplace SIPLah** (seperti Blibli, Siplah Telkom, PesonaEdu, Intan Pariwara, dll.).
+Sesuai **PMK No. 58/PMK.03/2022**, seluruh pajak belanja melalui SIPLah (PPN 11% dan PPh 22 0,5%) **otomatis dipungut dan disetor oleh mitra marketplace SIPLah** (Blibli, SIPLah Telkom, PesonaEdu, Intan Pariwara, dll.).
 
-**Keuntungan bagi Bendahara di SAJAK:**
-1. Pada pilihan *Jalur Belanja Pengadaan*, pilih:  
-   👉 **Belanja Melalui SIPLah (Marketplace Resmi Kemendikbud)**.
-2. Sistem secara cerdas akan **menyembunyikan** kolom-kolom yang tidak diperlukan:
-   * ❌ Tidak perlu mengisi Kode Billing
-   * ❌ Tidak perlu Faktur Pajak
-   * ❌ Tidak perlu Bukti Potong (Bupot)
-   * ❌ Tidak perlu nomor NTPN
-3. Sistem hanya menampilkan satu kolom wajib:
-   * 🛍️ **Nomor Invoice / Pemesanan SIPLah \*** (contoh: `INV-2026/SIPLah/09876`).
-4. Pajak transaksi Anda langsung diakui lunas terpungut resmi oleh negara. Sangat praktis!
+1. Pada *Jalur Belanja Pengadaan*, pilih **Belanja Melalui SIPLah (Marketplace Resmi Kemendikbud)**.
+2. Sistem otomatis menyembunyikan kolom yang tidak dibutuhkan (**tanpa Kode Billing, tanpa Faktur, tanpa Bupot, tanpa NTPN**), dan **NPWP Toko menjadi opsional**.
+3. Cukup isi **Nomor Invoice / Pemesanan SIPLah \*** (contoh: `INV-2026/SIPLah/09876`).
+4. Transaksi langsung tercatat lunas terpungut negara dengan tanda **`🛍️ SIPLah`**.
 
 ---
 
-### 2.5 Menghitung Pajak Otomatis (Tanpa Rumus Manual)
+### 2.5 Menghitung Pajak Otomatis & Pelindung Data Ganda
 Pada **Bagian C (Data Buku Pembantu Pajak)**:
-1. Isi **Tanggal BPP** (sesuai tanggal kuitansi belanja).
-2. Pilih **Jenis Pajak BPP** sesuai standar resmi: **`PPh Pasal 21`**, **`PPh Pasal 22`**, **`PPh Pasal 23`**, **`PPh Pasal 4(2)`**, atau **`PPN`**.
-3. Masukkan **Nilai Belanja (Rp)** (nilai total belanja yang Anda bayarkan).
-4. Klik tombol emas **[⚡ Hitung Pajak Otomatis]** di sebelah kanan.
-5. Nilai pajak setor langsung terisi secara tepat!
-   * *Contoh Belanja Barang Non-SIPLah Rp 3.330.000:* Sistem otomatis menghitung PPN 11% sebesar Rp 330.000 (rumus: $\text{Belanja} \times \frac{11}{111}$).
-   * *Contoh Belanja Barang $\le$ Rp 2.000.000:* Sistem menjelaskan bahwa transaksi ini di bawah ambang batas wajib pungut bendahara (bebas potong bendahara).
-   * *Ketentuan PPh Pasal 22 Dana BOSP:* Belanja barang yang didanai dana **BOSP Reguler / BOSP Kinerja** **dibebaskan dari PPh Pasal 22** (nilai setor Rp 0 sesuai PMK 59/2022).
+1. Pilih **Tanggal BPP** (tanggal kuitansi/transaksi).
+2. Pilih **Jenis Pajak BPP**: **`PPh Pasal 21`**, **`PPh Pasal 22`**, **`PPh Pasal 23`**, **`PPh Pasal 4(2)`**, atau **`PPN`**.
+3. Masukkan **Nilai Belanja (Rp)** lalu klik tombol emas **[⚡ Hitung Pajak Otomatis]**.
+   * *Contoh Belanja Barang Non-SIPLah Rp 3.330.000:* Otomatis menghitung PPN 11% sebesar Rp 330.000 ($\text{Belanja} \times \frac{11}{111}$).
+   * *Contoh Belanja Barang $\le$ Rp 2.000.000:* Otomatis mengingatkan bahwa transaksi di bawah ambang batas wajib pungut bendahara.
+   * *Belanja Barang Dana BOSP:* Otomatis bebas PPh Pasal 22 (Rp 0 sesuai PMK 59/2022).
+4. **Pelindung Data Ganda (*Smart Duplicate Guard*):** Saat Anda menekan **Simpan**, sistem otomatis memeriksa apakah transaksi dengan *Tanggal, Rekanan, Nilai, dan Jenis Pajak* yang sama sudah pernah tercatat. Jika terdeteksi kembar, muncul jendela konfirmasi agar tidak terjadi input ganda tanpa sengaja (jika memang ada 2 kuitansi berbeda bernominal sama di hari yang sama, Anda tetap bisa memilih **Tetap Simpan**).
 
 ---
 
 ### 2.6 Menyimpan Tautan Bukti Dokumen (Google Drive / PDF)
 Pada **Bagian E (Informasi Tambahan & Dokumen Bukti)**:
 1. Pilih **Sumber Dana** (misal: **`BOSP Reguler`**, **`BOSP Kinerja`**, **`BOSP Afirmasi`**, **`BPOPP (Provinsi)`**, atau APBD).
-2. Masukkan **No. BKU / Transaksi ARKAS** (contoh: `BKU-042/BOSP/2026`).
-3. Pada kolom **Link Bukti Dokumen**:
-   * Unggah foto/scan kuitansi atau bukti pembayaran ke Google Drive bendahara.
-   * Pastikan hak akses file di Drive diatur menjadi *"Siapa saja yang memiliki link"* (*Viewer*).
-   * Salin (*copy*) tautan link tersebut dan tempelkan (*paste*) ke kolom ini.
-4. Klik tombol hijau **[Simpan Data Rekap Pajak]**. Bukti transaksi akan tersimpan aman dan dapat dibuka kapan saja.
+2. Isi **No. BKU / Transaksi ARKAS** (contoh: `BKU-042/BOSP/2026`).
+3. Pada kolom **Link Bukti Dokumen**, tempelkan (*paste*) tautan Google Drive foto/PDF kuitansi atau bukti setoran (pastikan akses file di Drive diatur ke *"Siapa saja yang memiliki link — Pengamat/Viewer"*).
+4. Klik **[Simpan Data Rekap Pajak]**.
 
 ![Tampilan 4: Perhitungan Pajak Otomatis Bagian C, D, & E](./assets/screenshots/04_kalkulator_pajak_bagian_c_d_e.svg)
 *Gambar 2.4: Kalkulator pajak otomatis dan kolom penyimpanan tautan dokumen bukti.*
 
 ---
 
-### 2.7 Melihat Riwayat & Menyusulkan Nomor NTPN
-Buka menu **Riwayat Pajak** untuk melihat daftar seluruh transaksi yang telah dicatat:
-* **Tanda Lunas (Hijau)**: Pajak telah disetor dan ber-NTPN, atau belanja melalui SIPLah (`🛍️ SIPLah`).
-* **Tanda Belum NTPN (Kuning/Merah)**: Transaksi toko langsung yang sudah dibuatkan billing tetapi nomor NTPN-nya belum diinput ke sistem.
-* **Menyusulkan NTPN Satuan**: Jika Anda baru selesai membayar pajak di Bank atau Kantor Pos, klik tombol **[✏️ Edit / NTPN]** pada baris transaksi tersebut, ketik **16 digit kode NTPN** dari lembar Bukti Penerimaan Negara (BPN), lalu klik simpan.
+### 2.7 Riwayat Pajak, Pilihan Jumlah Baris, Edit & Hapus Terbatas
+Buka menu **Riwayat Pajak** untuk memantau seluruh catatan pajak sekolah Anda:
+* **Filter Bulan & Tahun Tersinkron Langsung:** Memilih **Bulan** dan **Tahun** di bagian atas otomatis menyaring isi tabel Riwayat sekaligus menyiapkan periode cetakan BPP Bulanan.
+* **Pilihan Jumlah Baris (`Tampilkan: 10 / 20 / 50 / 100 / Semua`):** Pilih jumlah baris yang nyaman dilihat di layar agar Anda tidak perlu bolak-balik mengklik halaman berikutnya.
+* **Status Kelengkapan Warna Jelas:**
+  * **Hijau (`✓ Lunas` / `🛍️ SIPLah`):** Pajak sudah ber-NTPN atau belanja lewat marketplace SIPLah.
+  * **Kuning/Merah (`Belum NTPN`):** Pajak toko langsung yang masih menunggu input nomor NTPN 16 karakter.
+* **Edit / Susul NTPN Satuan:** Klik **[✏️ Edit / NTPN]** pada baris transaksi untuk memperbaiki data atau memasukkan 16 karakter NTPN dari bukti setor bank.
+* **Hapus Terbatas oleh Operator:** Jika terjadi salah input, operator dapat menghapus transaksi miliknya sendiri selama transaksi tersebut **belum memiliki NTPN** (atau jalur SIPLah) dan tidak berada pada bulan yang sudah dikunci Admin.
 
 ![Tampilan 5: Riwayat Transaksi & Filter BPP Bulanan](./assets/screenshots/05_riwayat_dan_cetak_bpp.svg)
-*Gambar 2.5: Halaman Riwayat Pajak sekolah dilengkapi status kelengkapan NTPN.*
+*Gambar 2.5: Halaman Riwayat Pajak dilengkapi filter periode, pilihan jumlah baris, cetak BPP, dan Bantu Coretax.*
 
 ---
 
 ### 2.8 Fitur Cepat 1: Susul NTPN Massal Sekaligus
-Jika Anda membayar pajak untuk beberapa transaksi sekaligus di bank dan ingin memasukkan NTPN yang sama tanpa mengklik satu per satu:
-1. Buka tab **Riwayat Pajak**.
-2. Beri tanda centang pada kotak di samping kiri transaksi yang ingin Anda perbarui.
-3. Di bagian bawah layar akan muncul bilah hijau: **"[X] transaksi dipilih • [📝 Susul NTPN Massal]"**.
-4. Klik tombol tersebut, masukkan **16 karakter NTPN** dan tanggal setor, lalu klik **Simpan NTPN**. Seluruh transaksi yang Anda centang langsung terisi lunas sekaligus!
+Jika Anda menyetorkan beberapa transaksi sekaligus dan ingin melengkapi NTPN secara serentak:
+1. Buka tab **Riwayat Pajak** dan centang kotak di sebelah kiri transaksi-transaksi yang belum ber-NTPN.
+2. Di bawah layar akan muncul bilah hijau **"[X] transaksi dipilih • [📝 Susul NTPN Massal]"**.
+3. Klik tombol tersebut, masukkan **16 karakter NTPN** dan **Tanggal Setor**, lalu simpan. Seluruh baris yang dicentang langsung berstatus lunas sekaligus.
+4. *(Catatan Penting)*: Fitur **Susul NTPN Massal** tetap diizinkan meskipun bulan tersebut sudah dikunci (*Tutup Buku*) oleh Admin, supaya sekolah tetap bisa menuntaskan kewajiban setor pajaknya.
 
 ---
 
 ### 2.9 Fitur Cepat 2: Impor BKU dari ARKAS 4 (Hitungan Detik)
-Fitur ini adalah cara tercepat mengisi SAJAK bagi sekolah yang sudah mencatat pembukuan di aplikasi **ARKAS 4 Kemendikbudristek**:
-
-1. **Langkah di ARKAS 4**:
-   * Buka aplikasi ARKAS 4 di komputer bendahara.
-   * Masuk ke menu **Penatausahaan** > **Buku Kas Umum (BKU)**.
-   * Pilih bulan yang ingin dilaporkan, lalu klik **Ekspor Excel** (format `.xlsx` atau `.xls`).
-2. **Langkah di Aplikasi SAJAK**:
-   * Buka menu **Input Pajak**.
-   * Di bagian paling atas, klik kartu hijau bertuliskan **[🚀 Buka Import BKU ARKAS]**.
-   * Pilih berkas Excel hasil unduhan dari ARKAS tadi.
-3. **Sistem Bekerja Otomatis**:
-   * Baris mutasi kas non-belanja (seperti tarik tunai, saldo awal, bunga bank, serta baris *"Terima PPN / Setor PPN"*) otomatis **dilewati**.
-   * Hanya transaksi pengeluaran riil ber-Nomor Bukti yang diambil.
-   * Transaksi yang mengandung kata *SIPLah / Blibli / Intan / PesonaEdu* otomatis diklasifikasikan ke jalur SIPLah.
-   * Transaksi makan minum otomatis diarahkan ke PPh 23, honor ke PPh 21, dan belanja barang di atas Rp 2 juta ke PPN.
-4. Periksa pratinjau data di layar, lalu klik tombol **[🚀 Simpan ke Database SAJAK]**. Semua transaksi Anda langsung masuk ke sistem dalam hitungan detik!
+1. **Di Aplikasi ARKAS 4:** Masuk ke **Penatausahaan → Buku Kas Umum (BKU)** → pilih bulan → klik **Ekspor Excel** (`.xlsx` atau `.xls`).
+2. **Di Aplikasi SAJAK:** Buka tab **Input Pajak** → klik kartu hijau **[🚀 Buka Import BKU ARKAS]** → pilih file Excel hasil ekspor ARKAS tadi.
+3. **Pemilahan Otomatis Cerdas:**
+   * Mendukung format angka Indonesia (`3.000.000,50`) maupun format Excel internasional (`3,000,000.50`).
+   * Otomatis melewati mutasi kas non-belanja (tarik tunai, saldo awal, bunga bank, baris *Terima/Setor PPN*).
+   * Otomatis mengenali belanja SIPLah, makan/minum (PPh 23), honor (PPh 21), serta belanja barang di atas Rp 2 juta (PPN).
+   * Otomatis menandai baris yang **duplikat** dengan data yang sudah pernah diinput sebelumnya, serta mengecek apakah ada transaksi di periode bulan yang sudah dikunci Admin.
+4. Tinjau tabel pratinjau di layar, lalu klik **[🚀 Simpan ke Database SAJAK]**.
 
 ---
 
-### 2.10 Mencetak Buku Pembantu Pajak (BPP) Bulanan untuk SPJ
-1. Buka menu **Riwayat Pajak**.
-2. Pada filter bagian atas, pilih **Bulan** (contoh: *Maret*) dan **Tahun** (contoh: *2026*).
-3. Klik tombol hijau **[🖨️ Cetak BPP Bulanan (PDF)]**.
-4. Seketika muncul lembar cetak standar resmi **A4 Landscape** yang memuat:
-   * Kop Resmi Dinas Pendidikan Provinsi Sumatera Utara.
-   * Identitas Sub Unit Coretax Sekolah.
-   * Tabel Pembukuan Pajak Lengkap dengan penjumlahan total belanja dan total pajak.
-   * Blok Tanda Tangan: **Kepala Sekolah** (kiri) dan **Bendahara Sekolah** (kanan) lengkap dengan gelar dan NIK.
-5. Tekan tombol cetak di peramban Anda untuk mencetak ke kertas fisik atau memilih **Save as PDF** sebagai arsip digital.
+### 2.10 Cetak BPP Bulanan ber-QR Verifikasi & Ekspor Bantu Coretax (.xls)
+Pada tab **Riwayat Pajak**, setelah memilih **Bulan** dan **Tahun**:
+1. **Cetak BPP Bulanan Resmi (`[🖨️ Cetak BPP Bulanan (PDF)]`):**
+   * Menghasilkan lembar resmi **A4 Landscape** berisi Kop Dinas Pendidikan Provsu, identitas Sub Unit Coretax, rincian tabel pajak, total belanja & pajak, serta blok tanda tangan pejabat.
+   * **Baru di v4.0 — QR Code & Kode Verifikasi Digital:** Di sudut bawah cetakan kini otomatis tercetak **QR Code** dan kode sidik jari dokumen (`SAJAK-<NPSN>-<PERIODE>-<HASH8>`) sebagai penanda keaslian lembar BPP saat pemeriksaan SPJ.
+2. **Ekspor Bantu Coretax (`[📤 Bantu Coretax (.xls)]`):**
+   * Mengunduh file Excel khusus berformat terstruktur (NPWP, NIK/NITKU, kode objek pajak, nilai DPP/belanja, dan nominal pajak) untuk memudahkan bendahara saat menyalin atau melaporkan pajak ke portal **Coretax DJP**.
 
 ![Tampilan 6: Lembar Cetak Dokumen BPP A4 Landscape](./assets/screenshots/06_cetak_bpp_a4_landscape.svg)
-*Gambar 2.6: Format Cetak Resmi Buku Pembantu Pajak (BPP) Bulanan siap tanda tangan.*
+*Gambar 2.6: Format Cetak Resmi Buku Pembantu Pajak (BPP) Bulanan siap tanda tangan lengkap dengan QR Verifikasi.*
 
 ---
 
-### 2.11 Pengaman Isian Otomatis (Anti-Hilang saat Mati Lampu)
-Setiap kali Anda mengetik di formulir input pajak, data disimpan secara otomatis ke memori browser laptop Anda. Jika komputer tiba-tiba mati lampu, laptop kehabisan baterai, atau jendela peramban tertutup tanpa sengaja, Anda tidak perlu mengetik ulang dari awal:
-* Saat Anda membuka menu *Input Pajak* kembali, akan muncul pengumuman hijau:  
-  *"Ditemukan draf isian form sebelumnya yang tersimpan otomatis."*
-* Klik tombol **[Pulihkan Draf]**, maka seluruh isian Anda akan langsung kembali utuh!
+### 2.11 Kotak Masuk Pengingat (Ikon Lonceng 🔔) & Draf Anti-Hilang
+* **Kotak Masuk Pengingat (Ikon Lonceng 🔔):** Di pojok kanan atas layar sekolah/unit terdapat ikon lonceng. Jika muncul **angka merah**, artinya ada pesan pengingat resmi dari Admin Provinsi atau Cabang Dinas (misal pengingat batas waktu pelaporan atau kelengkapan NTPN). Klik lonceng untuk membaca seluruh pesan lalu klik **[✓ Tandai Sudah Dibaca]**.
+* **Pengaman Draf Otomatis & Deteksi Koneksi:** Setiap ketikan di formulir Input Pajak otomatis tersimpan di perangkat Anda. Jika listrik padam atau tab tertutup, tombol **[Pulihkan Draf]** akan muncul saat Anda membuka menu Input Pajak kembali. Jika jaringan internet putus/tersambung kembali, notifikasi pengingat otomatis tampil di pojok layar.
 
 ---
 
-## BAB III: PANDUAN OPERATOR CABANG DINAS & BIDANG
+## BAB III: PANDUAN OPERATOR CABANG DINAS & UNIT KERJA DINAS
 
 ### 3.1 Karakteristik Akun Unit Dinas (3 Pejabat: KPA, PPTK, BPP)
-Khusus untuk kantor **Cabang Dinas Wilayah I s/d XIV** dan **Bidang/UPTD Kantor Induk**:
-1. Formulir secara otomatis meniadakan kolom administratif sekolah (seperti nama desa/kelurahan).
-2. Format cetak lembar BPP Bulanan otomatis menampilkan **3 Blok Tanda Tangan Pejabat Kedinasan**:
-   * Sisi Kiri: **Kuasa Pengguna Anggaran (KPA)**
-   * Sisi Tengah: **Pejabat Pelaksana Teknis Kegiatan (PPTK)**
-   * Sisi Kanan: **Bendahara Pengeluaran Pembantu (BPP)**
-   * Seluruh pejabat memuat Nama Lengkap, NIP (18 digit), NIK (16 digit), serta Pangkat/Golongan.
+Khusus untuk **14 Cabang Dinas (Wilayah I s/d XIV)** dan **Bidang/Sekretariat/UPTD Kantor Induk**:
+1. Formulir otomatis menyesuaikan istilah kedinasan (tanpa kolom kelurahan/kecamatan sekolah).
+2. Cetakan **BPP Bulanan A4 Landscape** otomatis menampilkan **3 Blok Tanda Tangan Pejabat**: **KPA** (kiri), **PPTK** (tengah), dan **BPP** (kanan) lengkap dengan Nama, NIP (18 digit), NIK (16 digit), dan Pangkat/Golongan.
 
 ---
 
-### 3.2 Pencatatan Belanja APBD & E-Katalog LKPP
-1. **Pengadaan E-Katalog / Toko Daring LKPP**: Pajak dipungut otomatis oleh mitra PPMSE (cukup catat nomor pesanan / SP2D, tanpa membuat billing mandiri).
-2. **Belanja Non E-Katalog / SPK Langsung (APBD)**:
-   * Belanja barang APBD $>$ Rp 2.000.000 dikenakan **PPN 11%** dan **PPh 22 sebesar 1,5%** (karena pembebasan PPh 22 hanya berlaku khusus untuk dana BOSP sekolah).
-3. **No. Bukti BKU SIPD-RI**: Nomor bukti transaksi langsung dihubungkan dengan penatausahaan SIPD-RI Kemendagri.
+### 3.2 Pencatatan Belanja APBD, SIPD-RI & E-Katalog LKPP
+1. **E-Katalog / Toko Daring LKPP (PPMSE):** Pajak dipungut oleh mitra penyedia — cukup catat nomor pesanan/invoice tanpa billing mandiri, dan NPWP bersifat opsional.
+2. **Non E-Katalog / SPK Langsung (APBD):** Belanja barang APBD $>$ Rp 2.000.000 dikenakan **PPN 11%** dan **PPh Pasal 22 sebesar 1,5%** (pembebasan PPh 22 hanya berlaku bagi dana BOSP sekolah).
+3. **Referensi SIPD-RI:** Kolom nomor bukti disesuaikan untuk **No. Bukti BKU SIPD-RI / No. SP2D** dan pilihan sumber dana **APBD** (UP/GU, LS, Program Bidang, DAK).
 
 ---
 
-### 3.3 Dashboard Pengawasan Sekolah Binaan Cabang Dinas
-Khusus untuk akun login **Cabang Dinas (`CABDIS01` s/d `CABDIS14`)**, tersedia menu eksklusif di navigasi atas:  
-👉 **[🏛️ Monitoring Cabdis]**
-
-Menu ini digunakan oleh pejabat dan staf di seluruh **14 Cabang Dinas Wilayah I s/d XIV** (termasuk Wilayah XIII Kepulauan Nias/Gunungsitoli dan Wilayah XIV Nias Selatan/Barat) untuk memantau kepatuhan seluruh SMA, SMK, dan SLB Negeri binaannya tanpa perlu meminta laporan manual satu per satu:
-
-#### A. 4 Kartu Ringkasan Wilayah
-* **Total Sekolah Binaan**: Jumlah seluruh sekolah negeri di wilayah cabang dinas bersangkutan.
-* **Profil Coretax Lengkap**: Jumlah sekolah yang profil dan nomor NITKU-nya sudah terverifikasi lengkap.
-* **Total Belanja Sekolah**: Total uang dana BOS yang telah dibelanjakan seluruh sekolah binaan tahun ini.
-* **Pajak Disetor (NTPN)**: Perbandingan riil uang pajak yang sudah lunas disetor ke kas negara vs pajak yang masih tertunda belum disetor/diinput NTPN.
-
-#### B. Logika Kolom "Status Profil & NITKU"
-Sistem memeriksa apakah sekolah sudah melengkapi 3 hal penting:
-1. Nama & NIK Kepala Sekolah (16 digit)
-2. Nama & NIK Bendahara Sekolah (16 digit)
-3. Nomor NITKU Coretax 22 digit
-* **`✓ Sudah Lengkap` (Hijau)**: Ketiganya sudah terisi lengkap. Nomor NITKU ditampilkan di bawahnya.
-* **`✗ Belum Lengkap` (Merah)**: Ada data yang belum diisi (disertai keterangan, misal: *Kasek kosong* atau *NITKU kosong*).
-
-#### C. Logika 4 Status Kepatuhan Sekolah (Kolom Terakhir)
-Kolom status terakhir menggabungkan kelengkapan profil dan bukti penyetoran pajak ke dalam **4 Status Sangat Jelas**:
-
-| Status Kepatuhan | Warna Badge | Keterangan untuk Pengawas Cabdis |
-|---|:---:|---|
-| **✅ Memenuhi Syarat** | Hijau | Profil sekolah lengkap dan **seluruh transaksi belanjanya sudah lunas ber-NTPN** (tidak ada tunggakan pajak). |
-| **⚠️ Transaksi Belum Lengkap** | Oranye | Sekolah sudah mencatat belanja, tetapi **masih ada pajak yang belum diisi nomor NTPN-nya**. Kolom langsung menampilkan jumlah tunggakan: *Belum NTPN: Rp ... [X Transaksi]*. |
-| **⭕ Belum Ada Transaksi** | Abu-abu | Profil sekolah sudah lengkap, namun pihak sekolah **belum mencatatkan transaksi belanja apa pun** di sistem pada tahun berjalan. |
-| **❌ Belum Memenuhi Syarat** | Merah | Profil sekolah belum lengkap **dan** belum ada transaksi yang dicatatkan di sistem. Cabdis perlu mengingatkan sekolah ini. |
-
-#### D. Unduh Laporan Pengawasan ke Excel (.xls)
-Cabdis dapat menyaring sekolah berdasarkan status di atas, lalu mengklik tombol **[📥 Unduh Excel (.xls)]** untuk menghasilkan laporan resmi yang rapi. Nomor NPSN dan nomor NITKU 22 digit dijamin tidak akan terpotong atau berubah menjadi angka aneh (`1.02E+14`) di Microsoft Excel.
+### 3.3 Dashboard Pengawasan Sekolah Binaan & Kirim Pengingat Wilayah
+Khusus untuk akun **Cabang Dinas (`CABDIS01` s/d `CABDIS14`)**, tersedia menu eksklusif **[🏛️ Monitoring Cabdis]** yang hanya menampilkan sekolah negeri di wilayah binaannya sendiri:
+* **4 Kartu Ringkasan Wilayah:** Total Sekolah Binaan, Profil Coretax Lengkap, Total Belanja Sekolah, dan perbandingan Pajak Lunas NTPN vs Belum NTPN.
+* **4 Status Kepatuhan Sekolah:** **✅ Memenuhi Syarat**, **⚠️ Transaksi Belum Lengkap**, **⭕ Belum Ada Transaksi**, dan **❌ Belum Memenuhi Syarat**.
+* **Pilihan Jumlah Baris & Detail Sekolah:** Tersedia pilihan jumlah baris (`10` s/d `Semua`), klik nama sekolah untuk mengintip profil Coretax & riwayat transaksi pajaknya.
+* **Baru di v4.0 — Kirim Pengingat Langsung ke Sekolah Binaan (`🔔 Kirim Pengingat`):** Cabang Dinas dapat mengirim pesan peringatan resmi ke **1 sekolah** maupun **massal ke seluruh sekolah binaan terfilter yang belum tertib**. Pesan langsung masuk ke ikon lonceng 🔔 di akun sekolah tujuan (sistem secara otomatis mencegah pengiriman lintas wilayah Cabdis lain).
+* **Unduh Excel Pengawasan (.xls):** Mengekspor daftar kepatuhan wilayah dengan format teks aman sehingga NPSN dan NITKU 22 digit tidak terpotong di Excel.
 
 ---
 
-## BAB IV: PANDUAN PENGELOLA PROVINSI (ADMIN KEUANGAN DINAS)
+## BAB IV: PANDUAN ADMIN PROVINSI (SUBBAG KEUANGAN DINAS)
 
-Portal Admin diperuntukkan bagi Subbagian Keuangan dan Program Dinas Pendidikan Provinsi Sumatera Utara sebagai pos kendali seluruh sekolah dan unit kerja se-Sumatera Utara, dilengkapi 4 menu tab utama: **`Ringkasan`**, **`Rekap Transaksi`**, **`Radar Kepatuhan`**, dan **`Akun`**.
+Portal Admin Provinsi merupakan pusat kendali seluruh satuan pendidikan dan unit kerja se-Sumatera Utara dengan 4 tab utama: **`Ringkasan`**, **`Rekap Transaksi`**, **`Radar Kepatuhan`**, dan **`Akun`**.
 
-### 4.1 Dashboard Pengawasan Keuangan se-Sumut (Tab Ringkasan)
-Menyajikan ringkasan analitik provinsi secara langsung (*real-time*) yang dapat disaring berdasarkan jenis entitas (*Semua Entitas*, *Sekolah Negeri*, atau *Unit Dinas & Cabdis*) maupun per Cabang Dinas:
-1. **Total Belanja Provinsi**: Akumulasi seluruh nilai belanja pengadaan se-Sumut.
-2. **Pajak Telah Disetor**: Total rupiah pajak yang sudah masuk kas negara ber-NTPN.
-3. **Persentase Kepatuhan NTPN**: Perbandingan persentase transaksi yang tertib NTPN vs tertunda.
-4. **Radar Profil Sekolah**: Persentase sekolah yang telah melengkapi data Coretax.
-5. **Tombol Aksi Cepat Provinsi**:
-   * **[📊 Rekonsiliasi Keseluruhan]**: Mengunduh paket audit BPK/Inspektorat 3 bagian.
-   * **[📦 Arsip Tahun]**: Memisahkan dan mengarsipkan data transaksi tahun anggaran lampau agar performa tahun berjalan tetap ringan dan cepat.
+### 4.1 Dashboard Eksekutif & Grafik Analitik 14 Cabang Dinas (Tab Ringkasan)
+Menyajikan kondisi fiskal se-Sumatera Utara secara *real-time* (dapat disaring per jenis entitas maupun per Cabang Dinas):
+1. **Kartu Ringkasan Utama:** Total Belanja Provinsi, Pajak Disetor (NTPN), Persentase Kepatuhan NTPN, dan Radar Kelengkapan Profil Coretax.
+2. **Baru di v4.0 — Panel Analitik Visual 2 Kolom:**
+   * **Peringkat Kepatuhan 14 Cabang Dinas (Wilayah I–XIV):** Grafik batang horizontal untuk melihat perbandingan capaian kepatuhan setiap wilayah secara sekilas.
+   * **Rincian Komposisi Jenis Pajak:** Grafik perbandingan kontribusi masing-masing jenis pajak (`PPN`, `PPh Pasal 21`, `PPh Pasal 22`, `PPh Pasal 23`, `PPh Pasal 4(2)`).
+3. **3 Tombol Aksi Strategis di Bilah Atas Admin:**
+   * **[📊 Rekonsiliasi Keseluruhan]**: Unduh paket audit BPK/Inspektorat 3 bagian.
+   * **[🔒 Kunci Periode]**: Atur tutup buku bulanan (mencegah perubahan mundur).
+   * **[📦 Arsip Tahun]**: Pindahkan data tahun anggaran lama ke lembar arsip terpisah.
 
 ![Tampilan 7: Dashboard Admin & Radar Kepatuhan 5 Filter](./assets/screenshots/07_dashboard_admin.svg)
-*Gambar 4.1: Tampilan terbaru Portal Admin dengan 4 tab navigasi dan Radar Kepatuhan 5 kolom filter.*
+*Gambar 4.1: Portal Admin Provinsi dilengkapi 4 tab navigasi, analitik 14 Cabdis, Radar 5 filter, Kunci Periode, dan Rekonsiliasi.*
 
 ---
 
-### 4.2 Radar Kepatuhan Profil & Pajak Sekolah
-Menu **Radar Kepatuhan** menampilkan daftar seluruh satuan pendidikan dan unit kerja dinas se-Sumut secara rapi dan proporsional. Dilengkapi **Filter 5 Kolom Cerdas** dengan umpan balik animasi *loading* dan notifikasi instan:
-* **🔎 Cari Sekolah / NPSN**: Pencarian cepat berdasarkan nama sekolah, NPSN, atau wilayah.
-* **🏢 Jenis Unit**: *Sekolah & Unit Dinas*, *Hanya Sekolah*, atau *Hanya Unit Dinas*.
-* **📍 Cabang Dinas**: Menyaring seluruh **14 Cabang Dinas (Wilayah I s/d XIV)**.
-* **🏙️ Kabupaten / Kota (*Smart Cascading Filter*)**: Saat Admin memilih satu Cabang Dinas (misal *Cabang Dinas Wilayah I*), pilihan Kabupaten/Kota otomatis menyaring dan hanya menampilkan daerah binaan wilayah tersebut (*Kota Medan* dan *Kab. Deli Serdang*).
-* **📋 Status Profil**: *Semua Status Profil*, *Profil & Coretax lengkap*, *Profil belum lengkap*, atau *Belum pernah login*.
-* Dilengkapi pil indikator **Filter Aktif** dan tombol **[✕ Reset Semua Filter]** untuk mengembalikan tampilan awal dengan satu klik.
+### 4.2 Radar Kepatuhan 5 Filter Cerdas & Kirim Pengingat Massal
+Tab **Radar Kepatuhan** menampilkan daftar seluruh sekolah & unit dinas se-Sumut dilengkapi **Filter 5 Kolom Cerdas**:
+* **🔎 Cari Sekolah / NPSN**, **🏢 Jenis Unit**, **📍 Cabang Dinas (I–XIV)**, **🏙️ Kabupaten / Kota (*Smart Cascading Filter* — otomatis mengikuti Cabdis terpilih)**, dan **📋 Status Profil**, plus tombol **[✕ Reset Semua Filter]** dan **pilihan jumlah baris tabel (`10` s/d `Semua`)**.
+* **Baru di v4.0 — Kirim Pengingat Massal (`🔔 Kirim Pengingat`):** Admin dapat mengirim pesan pengingat resmi langsung ke kotak masuk aplikasi satu sekolah atau hingga **250 sekolah sekaligus** berdasarkan hasil saringan (tersedia template siap pakai seperti *Pengingat Kelengkapan NTPN*, *Pengingat Profil Coretax*, dan *Persiapan Tutup Buku*).
 
 ---
 
-### 4.3 Rekap Transaksi & Unduh Berkas Excel Rapi (.xls)
-Menu **Rekap Transaksi** memuat seluruh baris transaksi belanja se-Sumut:
-* **Retensi Permanen 14 Cabdis & Smart Cascading Filter**: Daftar **14 Cabang Dinas (Wilayah I s/d XIV)** selalu tampil permanen meskipun ada wilayah yang belum menyetor transaksi. Memilih Cabang Dinas otomatis menyaring pilihan **Kabupaten/Kota** sesuai wilayah binaannya, disertai filter Jenis Pajak (`PPh Pasal 21/22/23/4(2)`, `PPN`), Sumber Dana (`BOSP/BPOPP/APBD`), Status NTPN, serta Rentang Tanggal BPP.
-* **Koreksi Data**: Admin memiliki wewenang untuk membantu mengoreksi (*edit*) atau menghapus transaksi ganda jika sekolah melakukan kekeliruan input.
-* **Unduh Excel Rapi (.xls)**: Tombol **[📥 Unduh Excel (.xls)]** menghasilkan berkas spreadsheet berformat resmi yang terproteksi teks. Angka panjang seperti NPSN, NIK pejabat, Kode Billing, dan NITKU 22 digit tetap terbaca utuh dan jelas di komputer mana pun.
+### 4.3 Rekap Transaksi, Hapus Massal & Unduh Excel Rapi (.xls)
+Tab **Rekap Transaksi** memuat seluruh baris transaksi se-Sumatera Utara:
+* **Filter Komprehensif & Retensi 14 Cabdis:** Saring berdasarkan Cabang Dinas I–XIV, Kabupaten/Kota, Jenis Pajak, Sumber Dana, Status NTPN, dan Rentang Tanggal BPP, lengkap dengan **pilihan jumlah baris** (`10 / 20 / 50 / 100 / 200 / Semua`).
+* **Edit & Hapus Massal:** Admin dapat mengoreksi data transaksi (baik sekolah maupun unit dinas/E-Katalog), serta mencentang banyak baris untuk **Hapus Massal** transaksi bermasalah.
+* **Unduh Excel Rapi (.xls):** Menghasilkan berkas Excel dengan proteksi format teks untuk seluruh angka panjang (NPSN, NIK, Billing, NITKU 22 digit).
 
 ---
 
-### 4.4 Paket Rekonsiliasi Keseluruhan untuk Audit BPK / Inspektorat
-Disediakan khusus untuk memenuhi kebutuhan audit Badan Pemeriksa Keuangan (BPK) RI dan Inspektorat Daerah:
-1. Klik tombol **[📊 Rekonsiliasi Keseluruhan]** pada Dashboard Admin.
-2. Pilih filter Tahun Anggaran (misal: *2026*), Cabang Dinas, atau Sumber Dana.
-3. Klik tombol unduh untuk menghasilkan 1 dokumen Excel komprehensif yang terbagi menjadi **3 Bagian Resmi**:
-   * **Bagian 1: Ringkasan per Cabang Dinas**: Menampilkan rekapitulasi per Cabdis I s/d XIV mengenai total belanja, pajak yang sudah ber-NTPN, dan tunggakan pajak.
-   * **Bagian 2: Ringkasan per Sumber Dana**: Memisahkan realisasi belanja BOS Reguler, BOS Kinerja, APBD Kantor, Belanja Modal LS, dan DAK.
-   * **Bagian 3: Daftar Transaksi Rinci 25 Kolom**: Rincian transaksi baris demi baris seluruh sekolah se-Sumut siap diserahkan kepada tim pemeriksa BPK.
+### 4.4 Tutup Buku Bulanan (Kunci Periode Audit)
+Fitur **[🔒 Kunci Periode]** menjaga ketertiban data setelah rekonsiliasi bulanan selesai:
+1. Klik **[🔒 Kunci Periode]** di bilah atas Admin (tampil badge jumlah bulan yang sedang dikunci).
+2. Pilih tahun dan centang bulan-bulan yang ingin dikunci (misalnya Januari s/d Maret), lalu klik **Simpan Pengaturan Kunci**.
+3. **Dampaknya di Sisi Sekolah/Unit:**
+   * Operator **tidak dapat lagi** menambah, mengedit nominal, menghapus, atau mengimpor BKU ARKAS pada bulan yang terkunci.
+   * **Pengecualian Bijak:** Operator **tetap diizinkan** menggunakan **Susul NTPN Massal** pada bulan terkunci agar setoran pajak tetap bisa dilengkapi, dan **Admin Provinsi** tetap memiliki wewenang koreksi penuh bila ada revisi resmi.
 
 ---
 
-### 4.5 Pengelolaan Akun Pengguna
-* Mengatur penambahan dan perubahan kata sandi akun sekolah maupun unit dinas.
-* Dilengkapi proteksi keamanan agar akun Admin yang sedang login tidak terhapus tanpa sengaja.
-* **Tombol [⚡ Generate Akun Sekolah Massal]**: Membuatkan akun login secara otomatis untuk seluruh SMA/SMK/SLB yang terdata di sistem Dapodik hanya dengan 1 kali klik.
+### 4.5 Paket Rekonsiliasi Keseluruhan (Audit BPK / Inspektorat) & Arsip Tahun
+* **Paket Rekonsiliasi BPK (`[📊 Rekonsiliasi Keseluruhan]`):** Pilih filter Tahun Anggaran (*Semua Tahun*, *2025*, *2026*, *2027*), Cabang Dinas, dan Sumber Dana untuk mengunduh 1 dokumen Excel resmi **3 Bagian**:
+  1. **Ringkasan per Cabang Dinas (I–XIV)** — dengan perhitungan rasio kepatuhan akurat (`0,0%` untuk wilayah tanpa transaksi).
+  2. **Ringkasan per Sumber Dana** (BOSP Reguler, Kinerja, BPOPP, APBD, DAK).
+  3. **Daftar Transaksi Rinci 25 Kolom** siap serah terima pemeriksaan.
+* **Arsip Tahun Anggaran (`[📦 Arsip Tahun]`):** Memindahkan transaksi tahun anggaran sebelumnya ke lembar arsip khusus (*ARSIP REKAP PAJAK [Tahun]*) secara aman agar database tahun berjalan tetap ringan dan cepat.
+
+---
+
+### 4.6 Pengelolaan Akun Pengguna & Keamanan Sesi
+Tab **Akun** dilengkapi pencarian cepat, pilihan jumlah baris, dan kendali penuh:
+* Tambah akun baru, edit nama operator, aktifkan/nonaktifkan akun, reset kata sandi, dan hapus akun (dengan proteksi agar Admin tidak dapat menghapus akunnya sendiri).
+* **[⚡ Generate Akun Sekolah Massal]:** Membuatkan akun beserta kata sandi awal acak bagi seluruh sekolah baru yang belum memiliki akun hanya dengan 1 klik.
+* **Keamanan Sesi Otomatis & Log Audit:** Setiap kali Admin menonaktifkan akun atau mereset kata sandi, sesi login lama pengguna tersebut **langsung terputus seketika**. Seluruh aktivitas penting Admin juga otomatis tercatat di lembar **Log Admin** lengkap dengan waktu WIB dan detailnya.
 
 ---
 
 ## BAB V: PANDUAN SINGKAT ATURAN PAJAK BELANJA
-
-Bagi bendahara sekolah atau staf yang masih awam tentang aturan pajak belanja pemerintah, berikut adalah pedoman praktis yang berlaku:
 
 ### 5.1 Tabel Ringkas Jenis Pajak & Kapan Harus Dipotong
 
@@ -415,75 +383,64 @@ flowchart TD
     Belanja[Transaksi Pengadaan Sekolah] --> Jalur{Di Mana Belanjanya?}
     
     Jalur -->|Marketplace SIPLah| Siplah[🛍️ Belanja Lewat SIPLah]
-    Siplah --> SiplahAction[• Pajak dipungut otomatis oleh SIPLah<br>• Nilai Setor Bendahara: Rp 0<br>• Cukup masukkan Nomor Invoice<br>• TANPA Billing & TANPA NTPN]
+    Siplah --> SiplahAction[• Pajak dipungut otomatis oleh SIPLah<br>• Nilai Setor Bendahara: Rp 0<br>• Cukup masukkan Nomor Invoice<br>• NPWP Opsional, TANPA Billing & NTPN]
     
     Jalur -->|Toko / Penyedia Langsung| Toko[🏪 Belanja Toko Langsung]
-    Toko --> TokoAction[• Bendahara wajib pungut & setor mandiri<br>• Gunakan Kalkulator Pajak Otomatis<br>• Buat Kode Billing 15 digit di DJP<br>• Setor ke Bank/Pos lalu input nomor NTPN 16 digit]
+    Toko --> TokoAction[• Bendahara wajib pungut & setor mandiri<br>• Gunakan Kalkulator Pajak Otomatis<br>• Buat Kode Billing 15 digit di DJP<br>• Setor ke Bank/Pos lalu input NTPN 16 karakter]
 ```
 
 ---
 
 ### 5.3 Daftar Jumlah Digit Penting yang Wajib Pas
-Untuk mencegah kesalahan administratif saat pelaporan audit, sistem SAJAK memasang pengunci jumlah angka (*strict digit lock*). Pastikan data yang Anda ketik sesuai:
-
-* **NPSN Sekolah**: Wajib tepat **8 angka** (contoh: `10204567`).
-* **NIK KTP Pejabat**: Wajib tepat **16 angka** (Kepala Sekolah, Bendahara, KPA, PPTK, BPP).
-* **NIP Pejabat Dinas**: Wajib tepat **18 angka** (format NIP BKN pegawai negeri).
-* **NITKU Sub Unit Coretax**: Berjumlah antara **16 s/d 22 angka** (sesuai ketetapan Coretax DJP).
-* **NPWP Toko / Rekanan**: Wajib tepat **15 atau 16 angka** (NPWP lama/baru).
-* **Nomor Billing Pajak**: Wajib tepat **15 angka** (khusus belanja di luar SIPLah).
-* **Nomor NTPN**: Wajib tepat **16 karakter huruf & angka** dari bukti setoran bank.
+Untuk mencegah kesalahan administratif saat pelaporan dan pemeriksaan, SAJAK memasang pengunci jumlah digit otomatis:
+* **NPSN Sekolah:** Tepat **8 angka** (contoh: `10210455`).
+* **NIK KTP Pejabat:** Tepat **16 angka** (Kepala Sekolah, Bendahara, KPA, PPTK, BPP).
+* **NIP Pejabat Dinas:** Tepat **18 angka** (format NIP BKN).
+* **NITKU Sub Unit Coretax:** **16 s/d 22 angka** (sesuai ketetapan Coretax DJP).
+* **NPWP Toko / Rekanan:** **15 atau 16 angka** (opsional khusus belanja SIPLah / E-Katalog).
+* **Nomor Billing Pajak:** Tepat **15 angka** (khusus belanja di luar SIPLah / E-Katalog).
+* **Nomor NTPN:** Tepat **16 karakter huruf & angka** dari Bukti Penerimaan Negara (BPN).
 
 ---
 
 ## BAB VI: TANYA JAWAB & SOLUSI KENDALA (FAQ)
 
-Berikut adalah solusi mudah atas kendala yang kerap ditanyakan oleh bendahara:
-
-#### 1. "Mengapa muncul pesan 'Sesi login telah kedaluwarsa'?"
-* **Penyebab**: Demi keamanan data keuangan, sistem secara otomatis mengunci sesi jika tidak ada aktivitas selama 6 jam.
-* **Solusi**: Klik tombol **Logout** atau segarkan halaman (*refresh browser*), lalu lakukan login ulang dengan NPSN dan kata sandi Anda.
+#### 1. "Mengapa muncul pesan 'Sesi login telah berakhir'?"
+* **Penyebab:** Demi keamanan data keuangan, sesi aktif berlaku selama 6 jam sejak login (atau jika Admin baru saja mereset kata sandi akun Anda).
+* **Solusi:** Cukup login kembali dengan NPSN dan kata sandi Anda. Tenang, draf formulir yang sedang Anda ketik tetap aman tersimpan di perangkat.
 
 #### 2. "Saya belanja buku di SIPLah seharga Rp 15 juta, berapa pajak yang harus saya setorkan?"
-* **Jawab**: **Rp 0 (Nol Rupiah)**. Sesuai PMK 58/2022, pajak belanja SIPLah sudah dipungut langsung oleh sistem marketplace. Pada formulir SAJAK, pilih jalur *Belanja Melalui SIPLah*, masukkan nilai belanja, dan masukkan **Nomor Invoice** pesanan SIPLah Anda. Anda tidak perlu menyetorkan uang pajak ke bank.
+* **Jawab:** **Rp 0 (Nol Rupiah)**. Sesuai PMK 58/2022, pajak belanja SIPLah sudah dipungut langsung oleh sistem marketplace. Di SAJAK, pilih jalur *Belanja Melalui SIPLah*, masukkan nilai belanja dan **Nomor Invoice** pesanan SIPLah Anda. Anda tidak perlu membuat billing maupun menyetor ke bank.
 
-#### 3. "Saya belanja ATK di toko fotokopi dekat sekolah seharga Rp 1.500.000, apakah kena PPN?"
-* **Jawab**: **Tidak dipotong PPN oleh bendahara**. Ambang batas kewajiban pemungutan PPN bendahara pemerintah adalah transaksi belanja di atas Rp 2.000.000. Karena nilainya di bawah Rp 2 juta, bendahara tidak perlu membuat billing PPN.
+#### 3. "Mengapa saya tidak bisa menginput atau mengedit transaksi pada bulan tertentu?"
+* **Penyebab:** Bulan tersebut sedang dikunci (**Tutup Buku**) oleh Admin Provinsi karena proses rekonsiliasi bulanan sudah ditutup.
+* **Solusi:** Jika Anda hanya ingin melengkapi **nomor NTPN**, gunakan fitur **Susul NTPN Massal** (tetap diizinkan). Namun jika memang ada revisi nominal mendesak, hubungi Admin Keuangan Provinsi atau Cabang Dinas Anda.
 
-#### 4. "Mengapa muncul tanda merah saat mengisi Kode Billing?"
-* **Penyebab**: Jumlah digit yang Anda ketik kurang atau lebih dari 15 angka (misalnya ada spasi atau tanda titik yang ikut ter-copy).
-* **Solusi**: Hapus spasi atau tanda baca. Pastikan murni hanya 15 angka. Indikator di bawah kotak akan berubah menjadi hijau jika sudah pas.
+#### 4. "Muncul peringatan 'Terdeteksi Transaksi Serupa / Duplikat', apa yang harus dilakukan?"
+* **Jawab:** Itu adalah fitur **Pelindung Data Ganda** agar kuitansi yang sama tidak terinput 2 kali. Periksa kembali apakah transaksi tersebut sudah pernah masuk di tab *Riwayat Pajak*. Jika memang benar ada 2 kuitansi berbeda dengan nominal dan toko yang sama pada tanggal tersebut, Anda dapat menekan **Tetap Simpan**.
 
 #### 5. "Saat klik link bukti dokumen, muncul tulisan 'Access Denied' / Minta Izin Akses?"
-* **Penyebab**: Pengaturan privasi berkas di Google Drive bendahara masih berstatus *Pribadi* (*Restricted*).
-* **Solusi**: Buka file tersebut di Google Drive Anda > Klik tombol **Bagikan (Share)** > Ubah *Akses umum* dari "Dibatasi" menjadi **"Siapa saja yang memiliki link" (Anyone with the link)** sebagai Pengamat (*Viewer*).
+* **Penyebab:** Pengaturan privasi berkas di Google Drive bendahara masih berstatus *Dibatasi (Restricted)*.
+* **Solusi:** Buka file di Google Drive → klik **Bagikan (Share)** → ubah *Akses umum* menjadi **"Siapa saja yang memiliki link" (*Viewer / Pengamat*)**.
 
-#### 6. "Kami punya puluhan kuitansi belanja sebulan, apakah harus input satu per satu?"
-* **Jawab**: Tidak perlu! Jika sekolah Anda menggunakan aplikasi **ARKAS 4**, gunakan fitur **[🚀 Buka Import BKU ARKAS]**. Cukup unggah berkas Excel ekspor dari ARKAS, maka seluruh belanja Anda sebulan akan selesai diinput hanya dalam 1 menit.
+#### 6. "Tabel terasa terlalu panjang halaman demi halaman, apakah bisa langsung melihat banyak data sekaligus?"
+* **Jawab:** Bisa! Pada bagian atas setiap tabel (Riwayat Pajak, Monitoring Cabdis, Rekap Transaksi, Radar Kepatuhan, dan Akun) kini tersedia pilihan **`Tampilkan:`** untuk memilih `10`, `20`, `50`, `100`, `200`, atau **`Semua`** baris sekaligus.
+
+#### 7. "Apakah SAJAK bisa dipakai di HP bendahara?"
+* **Jawab:** Sangat bisa! Buka `https://sajak-disdik.provsu.workers.dev` di browser HP, lalu ketuk **[📲 Pasang Aplikasi SAJAK di Perangkat]** agar ikon SAJAK terpasang di layar utama HP Anda dan seluruh tabel otomatis menyesuaikan layar ponsel.
 
 ---
 
 ## BAB VII: CARA MEMPERBARUI FOTO TAMPILAN SISTEM
 
-Buku panduan ini telah dilengkapi dengan berkas gambar tampilan sistem di folder `./assets/screenshots/`. Jika administrator ingin memperbarui gambar ilustrasi tersebut dengan tangkapan layar nyata (*real screenshot*) terbaru:
-
-1. Buka aplikasi SAJAK di layar komputer pada menu yang ingin difoto.
-2. Tekan tombol keyboard: **`Windows + Shift + S`** (pada Windows) atau buka aplikasi *Snipping Tool*.
-3. Tarik kursor untuk memotong area layar yang diinginkan.
-4. Simpan foto tersebut dengan format `.png` atau `.svg` ke folder:  
-   📂 `d:\DINAS PENDIDIKAN PROVSU\Project SAJAK\assets\screenshots\`
-   * Layar Login: `01_halaman_login.png`
-   * Profil Sekolah: `02_profil_sekolah.png`
-   * Form Input Bagian A & B: `03_input_pajak_bagian_a_b.png`
-   * Kalkulator Bagian C, D, E: `04_kalkulator_pajak_bagian_c_d_e.png`
-   * Riwayat & Tombol Cetak: `05_riwayat_dan_cetak_bpp.png`
-   * Lembar Cetak BPP A4: `06_cetak_bpp_a4_landscape.png`
-   * Dashboard Admin & Radar: `07_dashboard_admin.png`
-5. Seluruh dokumen PDF buku panduan yang diekspor akan otomatis menampilkan tangkapan layar terbaru tersebut.
+Buku panduan ini dilengkapi gambar ilustrasi sistem di folder `./assets/screenshots/`. Jika administrator ingin mengganti gambar dengan tangkapan layar terbaru:
+1. Buka aplikasi SAJAK pada menu yang ingin difoto lalu gunakan **`Windows + Shift + S`** (*Snipping Tool*).
+2. Simpan ke folder `assets/screenshots/` dengan nama berkas standar (`01_halaman_login` s/d `07_dashboard_admin`).
+3. Jalankan ulang pembuatan PDF buku panduan agar seluruh gambar otomatis diperbarui.
 
 ---
 
 > **Pemerintah Provinsi Sumatera Utara — Dinas Pendidikan**  
 > *Subbagian Keuangan dan Program*  
 > Jalan Teuku Cik Ditiro No. 1-D, Medan, Sumatera Utara  
-> **Aplikasi SAJAK (Sistem Rekapitulasi Pajak Coretax)** • Versi Panduan: 3.1 (Selaras Tampilan Terbaru November 2026)
+> **Aplikasi SAJAK (Sistem Rekapitulasi Pajak Coretax)** • Portal: `https://sajak-disdik.provsu.workers.dev` • **Versi Panduan: 4.0 (Pembaruan Lengkap Desember 2026)**
